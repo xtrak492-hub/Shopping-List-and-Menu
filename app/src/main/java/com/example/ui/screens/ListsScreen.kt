@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.RestaurantMenu
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -59,7 +60,9 @@ import com.example.data.ListTheme
 import com.example.data.ShoppingCategory
 import com.example.data.ShoppingListEntity
 import com.example.data.ShoppingListSummary
+import com.example.data.ShoppingType
 import com.example.ui.BasketUiState
+import com.example.ui.components.CategoryFilterPill
 import com.example.ui.components.LocalArtImage
 import com.example.ui.components.ProgressRing
 import com.example.ui.theme.LocalIsDarkTheme
@@ -67,6 +70,7 @@ import com.example.ui.theme.LocalIsDarkTheme
 @Composable
 fun ListsScreen(
     uiState: BasketUiState,
+    onSelectTypeFilter: (ShoppingType?) -> Unit,
     onSelectList: (Long) -> Unit,
     onCreateList: () -> Unit,
     onEditList: (ShoppingListEntity) -> Unit,
@@ -75,6 +79,8 @@ fun ListsScreen(
     modifier: Modifier = Modifier,
 ) {
     val isDark = LocalIsDarkTheme.current
+    val foodCount = remember(uiState.listSummaries) { uiState.listSummaries.count { it.shoppingType == ShoppingType.FOOD } }
+    val coshhCount = remember(uiState.listSummaries) { uiState.listSummaries.count { it.shoppingType == ShoppingType.COSHH } }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val columnCount = when {
@@ -103,52 +109,86 @@ fun ListsScreen(
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Column {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(136.dp),
+                    ) {
+                        LocalArtImage(
+                            resId = R.drawable.img_pantry_banner_1798643766202,
+                            contentDescription = stringResource(R.string.cd_pantry_banner),
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
                         Box(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .height(136.dp),
-                        ) {
-                            LocalArtImage(
-                                resId = R.drawable.img_pantry_banner_1798643766202,
-                                contentDescription = stringResource(R.string.cd_pantry_banner),
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .matchParentSize()
-                                    .background(
-                                        Brush.verticalGradient(
-                                            listOf(
-                                                Color.Transparent,
-                                                Color.Black.copy(alpha = 0.55f),
-                                            ),
+                                .matchParentSize()
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            Color.Transparent,
+                                            Color.Black.copy(alpha = 0.58f),
                                         ),
                                     ),
+                                ),
+                        )
+                        Column(
+                            modifier = Modifier
+                                .align(Alignment.BottomStart)
+                                .padding(16.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.label_my_lists),
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = Color.White,
                             )
-                            Column(
-                                modifier = Modifier
-                                    .align(Alignment.BottomStart)
-                                    .padding(16.dp),
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.label_my_lists),
-                                    style = MaterialTheme.typography.headlineMedium,
-                                    color = Color.White,
-                                )
-                                Text(
-                                    text = "${uiState.listSummaries.size} lists saved offline on this device",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = Color.White.copy(alpha = 0.9f),
-                                )
-                            }
+                            Text(
+                                text = "$foodCount Food · $coshhCount COSHH · Saved offline",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color.White.copy(alpha = 0.92f),
+                            )
                         }
                     }
                 }
             }
 
-            if (uiState.listSummaries.isEmpty()) {
+            // Food vs COSHH Filter Bar
+            item(span = { GridItemSpan(maxLineSpan) }, key = "type_filter_bar") {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    CategoryFilterPill(
+                        label = stringResource(R.string.label_all),
+                        count = uiState.listSummaries.size,
+                        selected = uiState.listsTypeFilter == null,
+                        accentColor = MaterialTheme.colorScheme.primary,
+                        icon = null,
+                        onClick = { onSelectTypeFilter(null) },
+                        modifier = Modifier.testTag("lists_filter_all"),
+                    )
+                    CategoryFilterPill(
+                        label = stringResource(R.string.label_food),
+                        count = foodCount,
+                        selected = uiState.listsTypeFilter == ShoppingType.FOOD,
+                        accentColor = ShoppingType.FOOD.accentColor,
+                        icon = ShoppingType.FOOD.icon,
+                        onClick = { onSelectTypeFilter(ShoppingType.FOOD) },
+                        modifier = Modifier.testTag("lists_filter_food"),
+                    )
+                    CategoryFilterPill(
+                        label = stringResource(R.string.label_coshh),
+                        count = coshhCount,
+                        selected = uiState.listsTypeFilter == ShoppingType.COSHH,
+                        accentColor = ShoppingType.COSHH.accentColor,
+                        icon = ShoppingType.COSHH.icon,
+                        onClick = { onSelectTypeFilter(ShoppingType.COSHH) },
+                        modifier = Modifier.testTag("lists_filter_coshh"),
+                    )
+                }
+            }
+
+            if (uiState.filteredListSummaries.isEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }, key = "empty_lists") {
                     Surface(
                         shape = RoundedCornerShape(24.dp),
@@ -183,7 +223,7 @@ fun ListsScreen(
                     }
                 }
             } else {
-                items(uiState.listSummaries, key = { it.list.id }) { summary ->
+                items(uiState.filteredListSummaries, key = { it.list.id }) { summary ->
                     ShoppingListCard(
                         summary = summary,
                         isActive = summary.list.id == uiState.activeListId,
@@ -202,7 +242,7 @@ fun ListsScreen(
                         border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(104.dp)
+                            .height(100.dp)
                             .clip(RoundedCornerShape(24.dp))
                             .clickable(onClick = onCreateList)
                             .testTag("create_new_list_card"),
@@ -251,6 +291,7 @@ private fun ShoppingListCard(
 ) {
     val theme = remember(summary.list.themeKey) { ListTheme.fromKey(summary.list.themeKey) }
     val icon = remember(summary.list.iconKey) { ListIcon.fromKey(summary.list.iconKey) }
+    val type = summary.shoppingType
     var menuExpanded by remember { mutableStateOf(false) }
 
     Surface(
@@ -309,15 +350,50 @@ private fun ShoppingListCard(
                             )
                         }
                     }
-                    Text(
-                        text = when {
-                            summary.totalCount == 0 -> "Empty list"
-                            summary.remainingCount == 0 -> "All ${summary.totalCount} picked up!"
-                            else -> "${summary.remainingCount} left · ${summary.checkedCount} in basket"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+
+                    Spacer(modifier = Modifier.height(3.dp))
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = type.accentColor.copy(alpha = if (isDark) 0.28f else 0.16f),
+                        ) {
+                            Text(
+                                text = type.shortLabel.uppercase(),
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = type.accentColor,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                            )
+                        }
+
+                        if (summary.list.linkedMenuId != null) {
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.RestaurantMenu,
+                                        contentDescription = null,
+                                        tint = theme.accent,
+                                        modifier = Modifier.size(11.dp),
+                                    )
+                                    Spacer(modifier = Modifier.width(3.dp))
+                                    Text(
+                                        text = stringResource(R.string.label_linked_to_menu),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
 
                 Box {
@@ -372,7 +448,6 @@ private fun ShoppingListCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                // Colorful category preview dots representing aisles in this list
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -401,6 +476,16 @@ private fun ShoppingListCard(
                                 )
                             }
                         }
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = when {
+                                summary.totalCount == 0 -> "Empty"
+                                summary.remainingCount == 0 -> "Done!"
+                                else -> "${summary.remainingCount} left"
+                            },
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
 

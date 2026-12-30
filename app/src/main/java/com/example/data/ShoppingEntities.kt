@@ -11,6 +11,8 @@ data class ShoppingListEntity(
     val name: String,
     val themeKey: String = ListTheme.EMERALD.key,
     val iconKey: String = ListIcon.BASKET.key,
+    val shoppingTypeKey: String = ShoppingType.FOOD.key,
+    val linkedMenuId: Long? = null,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
 )
@@ -40,6 +42,38 @@ data class ShoppingItemEntity(
     val updatedAt: Long = System.currentTimeMillis(),
 )
 
+@Entity(tableName = "menus")
+data class MenuEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val dishesNote: String = "",
+    val themeKey: String = ListTheme.AMBER.key,
+    val linkedListId: Long? = null,
+    val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = System.currentTimeMillis(),
+)
+
+@Entity(
+    tableName = "menu_ingredients",
+    foreignKeys = [
+        ForeignKey(
+            entity = MenuEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["menuId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index(value = ["menuId"])],
+)
+data class MenuIngredientEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val menuId: Long,
+    val name: String,
+    val categoryKey: String = ShoppingCategory.PRODUCE.key,
+    val quantity: Int = 1,
+    val unit: String = "pcs",
+)
+
 data class ShoppingListSummary(
     val list: ShoppingListEntity,
     val totalCount: Int,
@@ -48,4 +82,11 @@ data class ShoppingListSummary(
 ) {
     val remainingCount: Int get() = (totalCount - checkedCount).coerceAtLeast(0)
     val progress: Float get() = if (totalCount == 0) 0f else checkedCount.toFloat() / totalCount.toFloat()
+    val shoppingType: ShoppingType get() = ShoppingType.fromKey(list.shoppingTypeKey)
 }
+
+data class MenuWithIngredients(
+    val menu: MenuEntity,
+    val ingredients: List<MenuIngredientEntity>,
+    val linkedListName: String?,
+)

@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "BasketGrid"
+rootProject.name = "Shopping list and Menu"
 
 include(":app")

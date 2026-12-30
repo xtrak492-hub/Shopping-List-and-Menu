@@ -1,6 +1,6 @@
-# BasketGrid
+# Shopping list and Menu
 
-Offline visual shopping list app for Android built with Jetpack Compose, Material 3, and local Room storage. No internet permission, no sign-up, and no login required.
+Offline UK shopping list and daily menu manager built with Jetpack Compose, Material 3, and local Room storage. Supports **Food** and **COSHH** shopping lists with colourful category cards, automatic shopping list creation whenever you add a day's menu, and one-tap ingredient syncing. No internet permission, no sign-up, and no login required.
 
 ## Download the APK via GitHub Actions
 

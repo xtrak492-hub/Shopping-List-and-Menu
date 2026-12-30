@@ -3,10 +3,19 @@ package com.example.data
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 
+data class DraftIngredient(
+    val name: String,
+    val category: ShoppingCategory = ShoppingCategory.PRODUCE,
+    val quantity: Int = 1,
+    val unit: String = "pcs",
+)
+
 class ShoppingRepository(private val dao: ShoppingDao) {
 
     val allLists: Flow<List<ShoppingListEntity>> = dao.observeAllLists()
     val allItems: Flow<List<ShoppingItemEntity>> = dao.observeAllItems()
+    val allMenus: Flow<List<MenuEntity>> = dao.observeAllMenus()
+    val allMenuIngredients: Flow<List<MenuIngredientEntity>> = dao.observeAllMenuIngredients()
 
     val listSummaries: Flow<List<ShoppingListSummary>> = combine(allLists, allItems) { lists, items ->
         val grouped = items.groupBy { it.listId }
@@ -28,205 +37,331 @@ class ShoppingRepository(private val dao: ShoppingDao) {
         }
     }
 
+    val menusWithIngredients: Flow<List<MenuWithIngredients>> = combine(
+        allMenus,
+        allMenuIngredients,
+        allLists,
+    ) { menus, ingredients, lists ->
+        val ingMap = ingredients.groupBy { it.menuId }
+        val listMap = lists.associateBy { it.id }
+        menus.map { menu ->
+            MenuWithIngredients(
+                menu = menu,
+                ingredients = ingMap[menu.id].orEmpty(),
+                linkedListName = menu.linkedListId?.let { listMap[it]?.name },
+            )
+        }
+    }
+
     fun observeItems(listId: Long): Flow<List<ShoppingItemEntity>> = dao.observeItemsForList(listId)
 
     suspend fun ensureSeeded() {
         if (dao.getListCount() > 0) return
         val now = System.currentTimeMillis()
 
-        val weeklyId = dao.insertList(
+        // 1. Starter UK Day's Menu automatically paired with a Food Shopping List of the exact same name
+        val (_, mondayListId) = createMenuWithLinkedList(
+            name = "Monday Menu",
+            dishesNote = "Shepherd's Pie · Leek & Potato Soup · Apple Crumble",
+            themeKey = ListTheme.EMERALD.key,
+            ingredients = listOf(
+                DraftIngredient("Lamb Mince", ShoppingCategory.MEAT_FISH, 1, "kg"),
+                DraftIngredient("Maris Piper Potatoes", ShoppingCategory.PRODUCE, 2, "kg"),
+                DraftIngredient("Carrots", ShoppingCategory.PRODUCE, 1, "kg"),
+                DraftIngredient("Onions", ShoppingCategory.PRODUCE, 1, "kg"),
+                DraftIngredient("Leeks", ShoppingCategory.PRODUCE, 3, "pcs"),
+                DraftIngredient("Garden Peas", ShoppingCategory.FROZEN, 1, "bag"),
+                DraftIngredient("Bramley Apples", ShoppingCategory.PRODUCE, 6, "pcs"),
+                DraftIngredient("Unsalted Butter", ShoppingCategory.DAIRY, 1, "pack"),
+                DraftIngredient("Plain Flour", ShoppingCategory.PANTRY, 1, "bag"),
+                DraftIngredient("Double Cream", ShoppingCategory.DAIRY, 1, "tub"),
+                DraftIngredient("Sourdough Loaf", ShoppingCategory.BAKERY, 1, "pcs"),
+            ),
+        )
+
+        // Keep seeded list clearly ordered after COSHH so Monday Menu opens first
+        val coshhId = dao.insertList(
             ShoppingListEntity(
-                name = "Weekly Market",
-                themeKey = ListTheme.EMERALD.key,
-                iconKey = ListIcon.BASKET.key,
+                name = "Weekly COSHH Order",
+                themeKey = ListTheme.SLATE.key,
+                iconKey = ListIcon.COSHH.key,
+                shoppingTypeKey = ShoppingType.COSHH.key,
+                createdAt = now - 5_000,
+                updatedAt = now - 5_000,
+            ),
+        )
+
+        dao.insertItems(
+            listOf(
+                ShoppingItemEntity(
+                    listId = coshhId,
+                    name = "Food-Safe Sanitiser",
+                    categoryKey = ShoppingCategory.SANITISER.key,
+                    quantity = 2,
+                    unit = "bottle",
+                    note = "BS EN 1276",
+                    createdAt = now - 5_000,
+                    updatedAt = now - 5_000,
+                ),
+                ShoppingItemEntity(
+                    listId = coshhId,
+                    name = "Blue Centrefeed Roll",
+                    categoryKey = ShoppingCategory.PAPER_GOODS.key,
+                    quantity = 6,
+                    unit = "pcs",
+                    createdAt = now - 4_800,
+                    updatedAt = now - 4_800,
+                ),
+                ShoppingItemEntity(
+                    listId = coshhId,
+                    name = "Washing-Up Liquid",
+                    categoryKey = ShoppingCategory.DISHWASH.key,
+                    quantity = 2,
+                    unit = "bottle",
+                    note = "5L refill",
+                    createdAt = now - 4_600,
+                    updatedAt = now - 4_600,
+                ),
+                ShoppingItemEntity(
+                    listId = coshhId,
+                    name = "Nitrile Gloves (M)",
+                    categoryKey = ShoppingCategory.PPE.key,
+                    quantity = 1,
+                    unit = "box",
+                    note = "powder-free",
+                    createdAt = now - 4_400,
+                    updatedAt = now - 4_400,
+                ),
+                ShoppingItemEntity(
+                    listId = coshhId,
+                    name = "Black Bin Liners",
+                    categoryKey = ShoppingCategory.WASTE.key,
+                    quantity = 2,
+                    unit = "pack",
+                    note = "heavy duty",
+                    isChecked = true,
+                    createdAt = now - 4_200,
+                    updatedAt = now - 4_200,
+                ),
+                ShoppingItemEntity(
+                    listId = coshhId,
+                    name = "Dishwasher Rinse Aid",
+                    categoryKey = ShoppingCategory.DISHWASH.key,
+                    quantity = 1,
+                    unit = "bottle",
+                    createdAt = now - 4_000,
+                    updatedAt = now - 4_000,
+                ),
+            ),
+        )
+
+        // Ensure Monday Menu list stays most recent on first launch
+        dao.touchList(mondayListId, now + 100)
+    }
+
+    /**
+     * Always creates a matching Food Shopping List with the exact same name as the Day's Menu
+     * and adds all the menu's ingredients into that shopping list.
+     */
+    suspend fun createMenuWithLinkedList(
+        name: String,
+        dishesNote: String,
+        themeKey: String,
+        ingredients: List<DraftIngredient>,
+    ): Pair<Long, Long> {
+        val cleanName = name.trim()
+        val now = System.currentTimeMillis()
+
+        // 1. Insert the Menu first (linkedListId updated right after list creation)
+        val menuId = dao.insertMenu(
+            MenuEntity(
+                name = cleanName,
+                dishesNote = dishesNote.trim(),
+                themeKey = themeKey,
+                linkedListId = null,
                 createdAt = now,
                 updatedAt = now,
             ),
         )
 
-        dao.insertItems(
-            listOf(
-                ShoppingItemEntity(
-                    listId = weeklyId,
-                    name = "Honeycrisp Apples",
-                    categoryKey = ShoppingCategory.PRODUCE.key,
-                    quantity = 6,
-                    unit = "pcs",
-                    note = "crisp & sweet",
-                    createdAt = now - 9000,
-                    updatedAt = now - 9000,
-                ),
-                ShoppingItemEntity(
-                    listId = weeklyId,
-                    name = "Avocados",
-                    categoryKey = ShoppingCategory.PRODUCE.key,
-                    quantity = 3,
-                    unit = "pcs",
-                    note = "slightly soft",
-                    createdAt = now - 8500,
-                    updatedAt = now - 8500,
-                ),
-                ShoppingItemEntity(
-                    listId = weeklyId,
-                    name = "Greek Yogurt",
-                    categoryKey = ShoppingCategory.DAIRY.key,
-                    quantity = 1,
-                    unit = "pcs",
-                    note = "plain whole milk",
-                    createdAt = now - 8000,
-                    updatedAt = now - 8000,
-                ),
-                ShoppingItemEntity(
-                    listId = weeklyId,
-                    name = "Sourdough Loaf",
-                    categoryKey = ShoppingCategory.BAKERY.key,
-                    quantity = 1,
-                    unit = "pcs",
-                    note = "sliced thick",
-                    createdAt = now - 7500,
-                    updatedAt = now - 7500,
-                ),
-                ShoppingItemEntity(
-                    listId = weeklyId,
-                    name = "Atlantic Salmon",
-                    categoryKey = ShoppingCategory.MEAT_FISH.key,
-                    quantity = 2,
-                    unit = "pcs",
-                    note = "skin-on fillets",
-                    createdAt = now - 7000,
-                    updatedAt = now - 7000,
-                ),
-                ShoppingItemEntity(
-                    listId = weeklyId,
-                    name = "Extra Virgin Olive Oil",
-                    categoryKey = ShoppingCategory.PANTRY.key,
-                    quantity = 1,
-                    unit = "bottle",
-                    note = "cold-pressed",
-                    createdAt = now - 6500,
-                    updatedAt = now - 6500,
-                ),
-                ShoppingItemEntity(
-                    listId = weeklyId,
-                    name = "Oat Cold Brew",
-                    categoryKey = ShoppingCategory.BEVERAGES.key,
-                    quantity = 2,
-                    unit = "bottle",
-                    createdAt = now - 6000,
-                    updatedAt = now - 6000,
-                ),
-                ShoppingItemEntity(
-                    listId = weeklyId,
-                    name = "Sea Salt Almonds",
-                    categoryKey = ShoppingCategory.SNACKS.key,
-                    quantity = 1,
-                    unit = "bag",
-                    createdAt = now - 5500,
-                    updatedAt = now - 5500,
-                ),
-                ShoppingItemEntity(
-                    listId = weeklyId,
-                    name = "Frozen Wild Berries",
-                    categoryKey = ShoppingCategory.FROZEN.key,
-                    quantity = 1,
-                    unit = "bag",
-                    isChecked = true,
-                    createdAt = now - 5000,
-                    updatedAt = now - 5000,
-                ),
-                ShoppingItemEntity(
-                    listId = weeklyId,
-                    name = "Baby Spinach",
-                    categoryKey = ShoppingCategory.PRODUCE.key,
-                    quantity = 1,
-                    unit = "bag",
-                    isChecked = true,
-                    createdAt = now - 4500,
-                    updatedAt = now - 4500,
-                ),
-                ShoppingItemEntity(
-                    listId = weeklyId,
-                    name = "Dish Soap",
-                    categoryKey = ShoppingCategory.HOUSEHOLD.key,
-                    quantity = 1,
-                    unit = "bottle",
-                    note = "lemon scent",
-                    createdAt = now - 4000,
-                    updatedAt = now - 4000,
-                ),
-                ShoppingItemEntity(
-                    listId = weeklyId,
-                    name = "Lip Balm",
-                    categoryKey = ShoppingCategory.CARE.key,
-                    quantity = 2,
-                    unit = "pcs",
-                    createdAt = now - 3500,
-                    updatedAt = now - 3500,
-                ),
-            ),
-        )
-
-        val brunchId = dao.insertList(
+        // 2. Automatically create a Shopping List with the SAME name as the Day's Menu
+        val listId = dao.insertList(
             ShoppingListEntity(
-                name = "Sunday Brunch",
-                themeKey = ListTheme.AMBER.key,
+                name = cleanName,
+                themeKey = themeKey,
                 iconKey = ListIcon.DINING.key,
-                createdAt = now - 10_000,
-                updatedAt = now - 10_000,
+                shoppingTypeKey = ShoppingType.FOOD.key,
+                linkedMenuId = menuId,
+                createdAt = now,
+                updatedAt = now,
             ),
         )
 
-        dao.insertItems(
-            listOf(
-                ShoppingItemEntity(
-                    listId = brunchId,
-                    name = "Pasture Eggs",
-                    categoryKey = ShoppingCategory.DAIRY.key,
-                    quantity = 1,
-                    unit = "box",
-                    createdAt = now - 10_000,
-                    updatedAt = now - 10_000,
-                ),
-                ShoppingItemEntity(
-                    listId = brunchId,
-                    name = "Butter Croissants",
-                    categoryKey = ShoppingCategory.BAKERY.key,
-                    quantity = 4,
-                    unit = "pcs",
-                    createdAt = now - 9_500,
-                    updatedAt = now - 9_500,
-                ),
-                ShoppingItemEntity(
-                    listId = brunchId,
-                    name = "Fresh Strawberries",
-                    categoryKey = ShoppingCategory.PRODUCE.key,
-                    quantity = 2,
-                    unit = "pack",
-                    createdAt = now - 9_000,
-                    updatedAt = now - 9_000,
-                ),
-                ShoppingItemEntity(
-                    listId = brunchId,
-                    name = "Orange Juice",
-                    categoryKey = ShoppingCategory.BEVERAGES.key,
-                    quantity = 1,
-                    unit = "bottle",
-                    note = "fresh squeezed",
-                    isChecked = true,
-                    createdAt = now - 8_500,
-                    updatedAt = now - 8_500,
-                ),
+        // 3. Link menu -> shopping list
+        dao.updateMenu(
+            MenuEntity(
+                id = menuId,
+                name = cleanName,
+                dishesNote = dishesNote.trim(),
+                themeKey = themeKey,
+                linkedListId = listId,
+                createdAt = now,
+                updatedAt = now,
             ),
         )
+
+        // 4. Save ingredients on the menu & add them straight into the matching shopping list
+        if (ingredients.isNotEmpty()) {
+            dao.insertMenuIngredients(
+                ingredients.map { ing ->
+                    MenuIngredientEntity(
+                        menuId = menuId,
+                        name = ing.name.trim(),
+                        categoryKey = ing.category.key,
+                        quantity = ing.quantity.coerceAtLeast(1),
+                        unit = ing.unit,
+                    )
+                },
+            )
+            dao.insertItems(
+                ingredients.mapIndexed { index, ing ->
+                    ShoppingItemEntity(
+                        listId = listId,
+                        name = ing.name.trim(),
+                        categoryKey = ing.category.key,
+                        quantity = ing.quantity.coerceAtLeast(1),
+                        unit = ing.unit,
+                        note = cleanName,
+                        createdAt = now + index,
+                        updatedAt = now + index,
+                    )
+                },
+            )
+        }
+
+        return menuId to listId
     }
 
-    suspend fun createList(name: String, themeKey: String, iconKey: String): Long {
+    suspend fun updateMenu(
+        original: MenuEntity,
+        name: String,
+        dishesNote: String,
+        themeKey: String,
+        ingredients: List<DraftIngredient>,
+    ) {
+        val cleanName = name.trim()
+        val now = System.currentTimeMillis()
+        dao.updateMenu(
+            original.copy(
+                name = cleanName,
+                dishesNote = dishesNote.trim(),
+                themeKey = themeKey,
+                updatedAt = now,
+            ),
+        )
+        dao.deleteIngredientsForMenu(original.id)
+        if (ingredients.isNotEmpty()) {
+            dao.insertMenuIngredients(
+                ingredients.map { ing ->
+                    MenuIngredientEntity(
+                        menuId = original.id,
+                        name = ing.name.trim(),
+                        categoryKey = ing.category.key,
+                        quantity = ing.quantity.coerceAtLeast(1),
+                        unit = ing.unit,
+                    )
+                },
+            )
+        }
+        // Keep the linked shopping list name & colour in sync with the Day's Menu
+        original.linkedListId?.let { linkedId ->
+            dao.getListById(linkedId)?.let { linkedList ->
+                dao.updateList(
+                    linkedList.copy(
+                        name = cleanName,
+                        themeKey = themeKey,
+                        updatedAt = now,
+                    ),
+                )
+            }
+        }
+    }
+
+    suspend fun deleteMenu(menu: MenuEntity) {
+        dao.deleteMenu(menu)
+    }
+
+    /**
+     * Sends all ingredients from a Menu into either its linked shopping list (creating one if missing/deleted)
+     * or a user-chosen target list. Skips exact duplicates already waiting on the list.
+     */
+    suspend fun syncMenuIngredientsToList(
+        menu: MenuEntity,
+        explicitTargetListId: Long? = null,
+    ): Pair<Long, Int> {
+        val now = System.currentTimeMillis()
+        val existingLinked = menu.linkedListId?.let { dao.getListById(it) }
+        val targetListId = when {
+            explicitTargetListId != null -> explicitTargetListId
+            existingLinked != null -> existingLinked.id
+            else -> {
+                val createdId = dao.insertList(
+                    ShoppingListEntity(
+                        name = menu.name,
+                        themeKey = menu.themeKey,
+                        iconKey = ListIcon.DINING.key,
+                        shoppingTypeKey = ShoppingType.FOOD.key,
+                        linkedMenuId = menu.id,
+                        createdAt = now,
+                        updatedAt = now,
+                    ),
+                )
+                dao.updateMenu(menu.copy(linkedListId = createdId, updatedAt = now))
+                createdId
+            }
+        }
+
+        val ingredients = dao.getIngredientsForMenuOnce(menu.id)
+        val existingNames = dao.getItemsForListOnce(targetListId)
+            .filter { !it.isChecked }
+            .map { it.name.lowercase() }
+            .toSet()
+
+        val toInsert = ingredients
+            .filter { it.name.lowercase() !in existingNames }
+            .mapIndexed { index, ing ->
+                ShoppingItemEntity(
+                    listId = targetListId,
+                    name = ing.name,
+                    categoryKey = ing.categoryKey,
+                    quantity = ing.quantity,
+                    unit = ing.unit,
+                    note = menu.name,
+                    createdAt = now + index,
+                    updatedAt = now + index,
+                )
+            }
+
+        if (toInsert.isNotEmpty()) {
+            dao.insertItems(toInsert)
+            dao.touchList(targetListId, now)
+        }
+        return targetListId to toInsert.size
+    }
+
+    suspend fun createList(
+        name: String,
+        themeKey: String,
+        iconKey: String,
+        shoppingTypeKey: String = ShoppingType.FOOD.key,
+    ): Long {
         val now = System.currentTimeMillis()
         return dao.insertList(
             ShoppingListEntity(
                 name = name.trim(),
                 themeKey = themeKey,
                 iconKey = iconKey,
+                shoppingTypeKey = shoppingTypeKey,
                 createdAt = now,
                 updatedAt = now,
             ),
@@ -248,6 +383,8 @@ class ShoppingRepository(private val dao: ShoppingDao) {
                 name = "${source.name} Copy",
                 themeKey = source.themeKey,
                 iconKey = source.iconKey,
+                shoppingTypeKey = source.shoppingTypeKey,
+                linkedMenuId = null,
                 createdAt = now,
                 updatedAt = now,
             ),
@@ -341,31 +478,5 @@ class ShoppingRepository(private val dao: ShoppingDao) {
         val now = System.currentTimeMillis()
         dao.uncheckAllItems(listId, now)
         dao.touchList(listId, now)
-    }
-
-    suspend fun addMealKit(listId: Long, kit: MealKit): Int {
-        val now = System.currentTimeMillis()
-        val existingNames = dao.getItemsForListOnce(listId)
-            .filter { !it.isChecked }
-            .map { it.name.lowercase() }
-            .toSet()
-        val newItems = kit.items
-            .filter { it.name.lowercase() !in existingNames }
-            .mapIndexed { index, preset ->
-                ShoppingItemEntity(
-                    listId = listId,
-                    name = preset.name,
-                    categoryKey = preset.category.key,
-                    quantity = preset.quantity,
-                    unit = preset.unit,
-                    createdAt = now + index,
-                    updatedAt = now + index,
-                )
-            }
-        if (newItems.isNotEmpty()) {
-            dao.insertItems(newItems)
-            dao.touchList(listId, now)
-        }
-        return newItems.size
     }
 }

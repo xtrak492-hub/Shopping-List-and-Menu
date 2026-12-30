@@ -20,11 +20,23 @@ interface ShoppingDao {
     @Query("SELECT * FROM shopping_items WHERE listId = :listId ORDER BY isChecked ASC, updatedAt DESC, id DESC")
     fun observeItemsForList(listId: Long): Flow<List<ShoppingItemEntity>>
 
+    @Query("SELECT * FROM menus ORDER BY updatedAt DESC, id DESC")
+    fun observeAllMenus(): Flow<List<MenuEntity>>
+
+    @Query("SELECT * FROM menu_ingredients ORDER BY id ASC")
+    fun observeAllMenuIngredients(): Flow<List<MenuIngredientEntity>>
+
     @Query("SELECT COUNT(*) FROM shopping_lists")
     suspend fun getListCount(): Int
 
+    @Query("SELECT * FROM shopping_lists WHERE id = :listId LIMIT 1")
+    suspend fun getListById(listId: Long): ShoppingListEntity?
+
     @Query("SELECT * FROM shopping_items WHERE listId = :listId")
     suspend fun getItemsForListOnce(listId: Long): List<ShoppingItemEntity>
+
+    @Query("SELECT * FROM menu_ingredients WHERE menuId = :menuId")
+    suspend fun getIngredientsForMenuOnce(menuId: Long): List<MenuIngredientEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertList(list: ShoppingListEntity): Long
@@ -61,4 +73,20 @@ interface ShoppingDao {
 
     @Query("UPDATE shopping_items SET isChecked = 0, updatedAt = :timestamp WHERE listId = :listId")
     suspend fun uncheckAllItems(listId: Long, timestamp: Long = System.currentTimeMillis())
+
+    // Menu operations
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertMenu(menu: MenuEntity): Long
+
+    @Update
+    suspend fun updateMenu(menu: MenuEntity)
+
+    @Delete
+    suspend fun deleteMenu(menu: MenuEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertMenuIngredients(ingredients: List<MenuIngredientEntity>)
+
+    @Query("DELETE FROM menu_ingredients WHERE menuId = :menuId")
+    suspend fun deleteIngredientsForMenu(menuId: Long)
 }

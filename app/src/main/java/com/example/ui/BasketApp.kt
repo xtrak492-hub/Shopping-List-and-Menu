@@ -11,12 +11,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.FolderCopy
+import androidx.compose.material.icons.outlined.RestaurantMenu
 import androidx.compose.material.icons.outlined.ShoppingBasket
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.FolderCopy
+import androidx.compose.material.icons.rounded.RestaurantMenu
 import androidx.compose.material.icons.rounded.ShoppingBasket
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
@@ -48,13 +48,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
+import com.example.data.MenuEntity
+import com.example.data.MenuWithIngredients
 import com.example.data.ShoppingCategory
 import com.example.data.ShoppingItemEntity
 import com.example.data.ShoppingListEntity
 import com.example.ui.components.AddOrEditItemSheet
 import com.example.ui.components.ListEditorSheet
-import com.example.ui.screens.AislesScreen
+import com.example.ui.components.MenuEditorSheet
 import com.example.ui.screens.ListsScreen
+import com.example.ui.screens.MenusScreen
 import com.example.ui.screens.ShopScreen
 
 private data class NavEntry(
@@ -74,11 +77,11 @@ private val NavEntries = listOf(
         testTag = "nav_shop",
     ),
     NavEntry(
-        destination = BasketDestination.AISLES,
-        labelRes = R.string.nav_aisles,
-        selectedIcon = Icons.Rounded.Category,
-        unselectedIcon = Icons.Outlined.Category,
-        testTag = "nav_aisles",
+        destination = BasketDestination.MENUS,
+        labelRes = R.string.nav_menus,
+        selectedIcon = Icons.Rounded.RestaurantMenu,
+        unselectedIcon = Icons.Outlined.RestaurantMenu,
+        testTag = "nav_menus",
     ),
     NavEntry(
         destination = BasketDestination.LISTS,
@@ -101,7 +104,11 @@ fun BasketApp(viewModel: BasketViewModel) {
     var showListSheet by remember { mutableStateOf(false) }
     var editingList by remember { mutableStateOf<ShoppingListEntity?>(null) }
 
+    var showMenuSheet by remember { mutableStateOf(false) }
+    var editingMenu by remember { mutableStateOf<MenuWithIngredients?>(null) }
+
     var pendingDeleteList by remember { mutableStateOf<ShoppingListEntity?>(null) }
+    var pendingDeleteMenu by remember { mutableStateOf<MenuEntity?>(null) }
     var showClearCheckedConfirm by remember { mutableStateOf(false) }
 
     val undoLabel = stringResource(R.string.action_undo)
@@ -129,7 +136,7 @@ fun BasketApp(viewModel: BasketViewModel) {
 
                 is SnackbarMessage.CheckedCleared -> {
                     val result = snackbarHostState.showSnackbar(
-                        message = "Cleared ${event.items.size} checked cards",
+                        message = "Cleared ${event.items.size} ticked cards",
                         actionLabel = undoLabel,
                         duration = SnackbarDuration.Short,
                     )
@@ -141,7 +148,6 @@ fun BasketApp(viewModel: BasketViewModel) {
         }
     }
 
-    // Back navigation cleanly closes search/filter or returns to Shop tab
     BackHandler(
         enabled = uiState.destination != BasketDestination.SHOP ||
             uiState.isSearchActive ||
@@ -193,16 +199,23 @@ fun BasketApp(viewModel: BasketViewModel) {
                 }
             },
             floatingActionButton = {
-                val isListsTab = uiState.destination == BasketDestination.LISTS
                 ExtendedFloatingActionButton(
                     onClick = {
-                        if (isListsTab) {
-                            editingList = null
-                            showListSheet = true
-                        } else {
-                            editingItem = null
-                            sheetCategory = uiState.selectedCategory ?: ShoppingCategory.PRODUCE
-                            showItemSheet = true
+                        when (uiState.destination) {
+                            BasketDestination.LISTS -> {
+                                editingList = null
+                                showListSheet = true
+                            }
+                            BasketDestination.MENUS -> {
+                                editingMenu = null
+                                showMenuSheet = true
+                            }
+                            BasketDestination.SHOP -> {
+                                editingItem = null
+                                sheetCategory = uiState.selectedCategory
+                                    ?: ShoppingCategory.forType(uiState.activeShoppingType).first()
+                                showItemSheet = true
+                            }
                         }
                     },
                     shape = RoundedCornerShape(18.dp),
@@ -211,10 +224,10 @@ fun BasketApp(viewModel: BasketViewModel) {
                     icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
                     text = {
                         Text(
-                            text = if (isListsTab) {
-                                stringResource(R.string.action_new_list)
-                            } else {
-                                stringResource(R.string.action_add_item)
+                            text = when (uiState.destination) {
+                                BasketDestination.LISTS -> stringResource(R.string.action_new_list)
+                                BasketDestination.MENUS -> stringResource(R.string.action_new_menu)
+                                BasketDestination.SHOP -> stringResource(R.string.action_add_item)
                             },
                         )
                     },
@@ -269,7 +282,8 @@ fun BasketApp(viewModel: BasketViewModel) {
                             },
                             onOpenAddItem = {
                                 editingItem = null
-                                sheetCategory = uiState.selectedCategory ?: ShoppingCategory.PRODUCE
+                                sheetCategory = uiState.selectedCategory
+                                    ?: ShoppingCategory.forType(uiState.activeShoppingType).first()
                                 showItemSheet = true
                             },
                             onOpenLists = { viewModel.selectDestination(BasketDestination.LISTS) },
@@ -283,19 +297,26 @@ fun BasketApp(viewModel: BasketViewModel) {
                             onUncheckAll = viewModel::uncheckAllItems,
                         )
 
-                        BasketDestination.AISLES -> AislesScreen(
+                        BasketDestination.MENUS -> MenusScreen(
                             uiState = uiState,
-                            onOpenAisle = viewModel::openAisleInShop,
-                            onQuickAddInAisle = { category ->
-                                editingItem = null
-                                sheetCategory = category
-                                showItemSheet = true
+                            onCreateMenu = {
+                                editingMenu = null
+                                showMenuSheet = true
                             },
-                            onAddMealKit = viewModel::addMealKit,
+                            onEditMenu = { menu ->
+                                editingMenu = menu
+                                showMenuSheet = true
+                            },
+                            onAddIngredientsToList = { menu ->
+                                viewModel.addMenuIngredientsToList(menu, openListAfter = true)
+                            },
+                            onOpenLinkedList = viewModel::openMenuLinkedList,
+                            onRequestDeleteMenu = { pendingDeleteMenu = it },
                         )
 
                         BasketDestination.LISTS -> ListsScreen(
                             uiState = uiState,
+                            onSelectTypeFilter = viewModel::selectListsTypeFilter,
                             onSelectList = { viewModel.selectList(it) },
                             onCreateList = {
                                 editingList = null
@@ -318,6 +339,7 @@ fun BasketApp(viewModel: BasketViewModel) {
         AddOrEditItemSheet(
             editingItem = editingItem,
             initialCategory = sheetCategory,
+            shoppingType = uiState.activeShoppingType,
             onDismiss = { showItemSheet = false },
             onSave = { name, category, quantity, unit, note ->
                 val target = editingItem
@@ -336,12 +358,27 @@ fun BasketApp(viewModel: BasketViewModel) {
         ListEditorSheet(
             editingList = editingList,
             onDismiss = { showListSheet = false },
-            onSave = { name, themeKey, iconKey ->
+            onSave = { name, themeKey, iconKey, shoppingTypeKey ->
                 val target = editingList
                 if (target == null) {
-                    viewModel.createList(name, themeKey, iconKey)
+                    viewModel.createList(name, themeKey, iconKey, shoppingTypeKey)
                 } else {
-                    viewModel.updateList(target, name, themeKey, iconKey)
+                    viewModel.updateList(target, name, themeKey, iconKey, shoppingTypeKey)
+                }
+            },
+        )
+    }
+
+    if (showMenuSheet) {
+        MenuEditorSheet(
+            editingMenu = editingMenu,
+            onDismiss = { showMenuSheet = false },
+            onSave = { name, dishesNote, themeKey, ingredients, syncToList ->
+                val target = editingMenu
+                if (target == null) {
+                    viewModel.createMenu(name, dishesNote, themeKey, ingredients)
+                } else {
+                    viewModel.updateMenu(target.menu, name, dishesNote, themeKey, ingredients, syncToList)
                 }
             },
         )
@@ -363,6 +400,30 @@ fun BasketApp(viewModel: BasketViewModel) {
                     onClick = {
                         viewModel.deleteList(listToDelete)
                         pendingDeleteList = null
+                    },
+                ) {
+                    Text(stringResource(R.string.action_delete))
+                }
+            },
+        )
+    }
+
+    pendingDeleteMenu?.let { menuToDelete ->
+        AlertDialog(
+            onDismissRequest = { pendingDeleteMenu = null },
+            title = { Text(stringResource(R.string.confirm_delete_menu_title)) },
+            text = { Text(stringResource(R.string.confirm_delete_menu_body)) },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteMenu = null }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    onClick = {
+                        viewModel.deleteMenu(menuToDelete)
+                        pendingDeleteMenu = null
                     },
                 ) {
                     Text(stringResource(R.string.action_delete))

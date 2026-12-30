@@ -2,12 +2,15 @@ package com.example.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.data.MealKit
+import com.example.data.DraftIngredient
+import com.example.data.MenuEntity
+import com.example.data.MenuWithIngredients
 import com.example.data.ShoppingCategory
 import com.example.data.ShoppingItemEntity
 import com.example.data.ShoppingListEntity
 import com.example.data.ShoppingListSummary
 import com.example.data.ShoppingRepository
+import com.example.data.ShoppingType
 import com.example.data.StaplePreset
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -24,7 +27,7 @@ import kotlinx.coroutines.launch
 
 enum class BasketDestination {
     SHOP,
-    AISLES,
+    MENUS,
     LISTS,
 }
 
@@ -38,6 +41,9 @@ data class BasketUiState(
     val isLoading: Boolean = true,
     val destination: BasketDestination = BasketDestination.SHOP,
     val listSummaries: List<ShoppingListSummary> = emptyList(),
+    val filteredListSummaries: List<ShoppingListSummary> = emptyList(),
+    val listsTypeFilter: ShoppingType? = null,
+    val menus: List<MenuWithIngredients> = emptyList(),
     val activeList: ShoppingListSummary? = null,
     val activeItems: List<ShoppingItemEntity> = emptyList(),
     val filteredPendingItems: List<ShoppingItemEntity> = emptyList(),
@@ -50,6 +56,7 @@ data class BasketUiState(
     val isCheckedExpanded: Boolean = true,
 ) {
     val activeListId: Long? get() = activeList?.list?.id
+    val activeShoppingType: ShoppingType get() = activeList?.shoppingType ?: ShoppingType.FOOD
     val pendingCount: Int get() = activeItems.count { !it.isChecked }
     val checkedCount: Int get() = activeItems.count { it.isChecked }
 }
@@ -57,6 +64,7 @@ data class BasketUiState(
 private data class FilterState(
     val destination: BasketDestination = BasketDestination.SHOP,
     val selectedListId: Long? = null,
+    val listsTypeFilter: ShoppingType? = null,
     val selectedCategory: ShoppingCategory? = null,
     val searchQuery: String = "",
     val isSearchActive: Boolean = false,
@@ -100,16 +108,19 @@ class BasketViewModel(
 
     val uiState: StateFlow<BasketUiState> = combine(
         repository.listSummaries,
+        repository.menusWithIngredients,
         activeItemsFlow,
         filters,
-    ) { summaries, items, filter ->
+    ) { summaries, menus, items, filter ->
         val activeSummary = when {
             filter.selectedListId != null ->
                 summaries.firstOrNull { it.list.id == filter.selectedListId } ?: summaries.firstOrNull()
             else -> summaries.firstOrNull()
         }
 
-        val counts = ShoppingCategory.entries.associateWith { category ->
+        val activeType = activeSummary?.shoppingType ?: ShoppingType.FOOD
+        val relevantCategories = ShoppingCategory.forType(activeType)
+        val counts = relevantCategories.associateWith { category ->
             items.count { it.categoryKey == category.key && !it.isChecked }
         }
 
@@ -126,10 +137,19 @@ class BasketViewModel(
         val pending = matchingItems.filter { !it.isChecked }
         val checked = matchingItems.filter { it.isChecked }
 
+        val filteredLists = if (filter.listsTypeFilter == null) {
+            summaries
+        } else {
+            summaries.filter { it.shoppingType == filter.listsTypeFilter }
+        }
+
         BasketUiState(
             isLoading = !filter.isSeeded && summaries.isEmpty(),
             destination = filter.destination,
             listSummaries = summaries,
+            filteredListSummaries = filteredLists,
+            listsTypeFilter = filter.listsTypeFilter,
+            menus = menus,
             activeList = activeSummary,
             activeItems = items,
             filteredPendingItems = pending,
@@ -151,6 +171,10 @@ class BasketViewModel(
         filters.value = filters.value.copy(destination = destination)
     }
 
+    fun selectListsTypeFilter(type: ShoppingType?) {
+        filters.value = filters.value.copy(listsTypeFilter = type)
+    }
+
     fun selectList(listId: Long, switchToShop: Boolean = true) {
         filters.value = filters.value.copy(
             selectedListId = listId,
@@ -158,13 +182,6 @@ class BasketViewModel(
             searchQuery = "",
             isSearchActive = false,
             destination = if (switchToShop) BasketDestination.SHOP else filters.value.destination,
-        )
-    }
-
-    fun openAisleInShop(category: ShoppingCategory) {
-        filters.value = filters.value.copy(
-            selectedCategory = category,
-            destination = BasketDestination.SHOP,
         )
     }
 
@@ -296,41 +313,121 @@ class BasketViewModel(
         val listId = uiState.value.activeListId ?: return
         viewModelScope.launch {
             repository.uncheckAll(listId)
-            _snackbarEvents.tryEmit(SnackbarMessage.Info("All cards moved back to To Grab"))
+            _snackbarEvents.tryEmit(SnackbarMessage.Info("All cards moved back to To Buy"))
         }
     }
 
-    fun addMealKit(kit: MealKit) {
+    // Menu actions — creating a menu ALWAYS creates a matching shopping list with the same name
+    fun createMenu(
+        name: String,
+        dishesNote: String,
+        themeKey: String,
+        ingredients: List<DraftIngredient>,
+    ) {
+        if (name.isBlank()) return
         viewModelScope.launch {
-            val targetListId = ensureActiveListId()
-            val addedCount = repository.addMealKit(targetListId, kit)
-            val message = if (addedCount > 0) {
-                "Added $addedCount cards from ${kit.title}"
-            } else {
-                "Everything from ${kit.title} is already on your list"
-            }
-            _snackbarEvents.tryEmit(SnackbarMessage.Info(message))
-            filters.value = filters.value.copy(
-                selectedListId = targetListId,
-                destination = BasketDestination.SHOP,
+            val (_, listId) = repository.createMenuWithLinkedList(
+                name = name,
+                dishesNote = dishesNote,
+                themeKey = themeKey,
+                ingredients = ingredients,
+            )
+            filters.value = filters.value.copy(selectedListId = listId)
+            val suffix = if (ingredients.isNotEmpty()) " with ${ingredients.size} ingredients" else ""
+            _snackbarEvents.tryEmit(
+                SnackbarMessage.Info("Created \"${name.trim()}\" list$suffix"),
             )
         }
     }
 
-    fun createList(name: String, themeKey: String, iconKey: String, openAfterCreate: Boolean = true) {
+    fun updateMenu(
+        original: MenuEntity,
+        name: String,
+        dishesNote: String,
+        themeKey: String,
+        ingredients: List<DraftIngredient>,
+        syncToList: Boolean,
+    ) {
         if (name.isBlank()) return
         viewModelScope.launch {
-            val newId = repository.createList(name, themeKey, iconKey)
+            repository.updateMenu(original, name, dishesNote, themeKey, ingredients)
+            if (syncToList) {
+                val updatedMenu = original.copy(
+                    name = name.trim(),
+                    dishesNote = dishesNote.trim(),
+                    themeKey = themeKey,
+                )
+                val (_, added) = repository.syncMenuIngredientsToList(updatedMenu)
+                _snackbarEvents.tryEmit(
+                    SnackbarMessage.Info(
+                        if (added > 0) "Synced $added new ingredients to \"${name.trim()}\""
+                        else "Saved \"${name.trim()}\"",
+                    ),
+                )
+            } else {
+                _snackbarEvents.tryEmit(SnackbarMessage.Info("Updated \"${name.trim()}\""))
+            }
+        }
+    }
+
+    fun deleteMenu(menu: MenuEntity) {
+        viewModelScope.launch {
+            repository.deleteMenu(menu)
+            _snackbarEvents.tryEmit(SnackbarMessage.Info("Deleted menu \"${menu.name}\""))
+        }
+    }
+
+    fun addMenuIngredientsToList(menu: MenuEntity, targetListId: Long? = null, openListAfter: Boolean = true) {
+        viewModelScope.launch {
+            val (resolvedListId, added) = repository.syncMenuIngredientsToList(menu, targetListId)
+            val message = when {
+                added > 0 -> "Added $added ingredients to \"${menu.name}\""
+                else -> "All ingredients from \"${menu.name}\" are already on the list"
+            }
+            _snackbarEvents.tryEmit(SnackbarMessage.Info(message))
+            if (openListAfter) {
+                filters.value = filters.value.copy(
+                    selectedListId = resolvedListId,
+                    selectedCategory = null,
+                    destination = BasketDestination.SHOP,
+                )
+            }
+        }
+    }
+
+    fun openMenuLinkedList(menu: MenuEntity) {
+        viewModelScope.launch {
+            val linkedId = menu.linkedListId
+            if (linkedId != null && uiState.value.listSummaries.any { it.list.id == linkedId }) {
+                selectList(linkedId, switchToShop = true)
+            } else {
+                // Re-create the matching shopping list if the user previously deleted it
+                addMenuIngredientsToList(menu, targetListId = null, openListAfter = true)
+            }
+        }
+    }
+
+    fun createList(
+        name: String,
+        themeKey: String,
+        iconKey: String,
+        shoppingTypeKey: String,
+        openAfterCreate: Boolean = true,
+    ) {
+        if (name.isBlank()) return
+        viewModelScope.launch {
+            val newId = repository.createList(name, themeKey, iconKey, shoppingTypeKey)
             filters.value = filters.value.copy(
                 selectedListId = newId,
                 selectedCategory = null,
                 destination = if (openAfterCreate) BasketDestination.SHOP else filters.value.destination,
             )
-            _snackbarEvents.tryEmit(SnackbarMessage.Info("Created ${name.trim()}"))
+            val typeLabel = ShoppingType.fromKey(shoppingTypeKey).shortLabel
+            _snackbarEvents.tryEmit(SnackbarMessage.Info("Created $typeLabel list \"${name.trim()}\""))
         }
     }
 
-    fun updateList(original: ShoppingListEntity, name: String, themeKey: String, iconKey: String) {
+    fun updateList(original: ShoppingListEntity, name: String, themeKey: String, iconKey: String, shoppingTypeKey: String) {
         if (name.isBlank()) return
         viewModelScope.launch {
             repository.updateList(
@@ -338,6 +435,7 @@ class BasketViewModel(
                     name = name.trim(),
                     themeKey = themeKey,
                     iconKey = iconKey,
+                    shoppingTypeKey = shoppingTypeKey,
                 ),
             )
         }
@@ -364,7 +462,7 @@ class BasketViewModel(
     private suspend fun ensureActiveListId(): Long {
         val current = uiState.value.activeListId
         if (current != null) return current
-        val newId = repository.createList("My Market List", "emerald", "basket")
+        val newId = repository.createList("Daily Food Order", "emerald", "basket", ShoppingType.FOOD.key)
         filters.value = filters.value.copy(selectedListId = newId)
         return newId
     }

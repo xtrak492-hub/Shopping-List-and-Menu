@@ -6,8 +6,13 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 
 @Database(
-    entities = [ShoppingListEntity::class, ShoppingItemEntity::class],
-    version = 1,
+    entities = [
+        ShoppingListEntity::class,
+        ShoppingItemEntity::class,
+        MenuEntity::class,
+        MenuIngredientEntity::class,
+    ],
+    version = 2,
     exportSchema = false,
 )
 abstract class BasketDatabase : RoomDatabase() {
@@ -23,7 +28,10 @@ abstract class BasketDatabase : RoomDatabase() {
                     context.applicationContext,
                     BasketDatabase::class.java,
                     "basketgrid_offline.db",
-                ).build().also { INSTANCE = it }
+                )
+                    .fallbackToDestructiveMigration(dropAllTables = true)
+                    .build()
+                    .also { INSTANCE = it }
             }
     }
 }

@@ -108,12 +108,14 @@ fun ShopScreen(
 ) {
     val isDark = LocalIsDarkTheme.current
     val activeSummary = uiState.activeList
+    val activeType = uiState.activeShoppingType
     val listTheme = remember(activeSummary?.list?.themeKey) {
         ListTheme.fromKey(activeSummary?.list?.themeKey ?: ListTheme.EMERALD.key)
     }
     val listIcon = remember(activeSummary?.list?.iconKey) {
         ListIcon.fromKey(activeSummary?.list?.iconKey ?: ListIcon.BASKET.key)
     }
+    val typeCategories = remember(activeType) { ShoppingCategory.forType(activeType) }
     val animatedProgress by animateFloatAsState(
         targetValue = activeSummary?.progress ?: 0f,
         animationSpec = spring(stiffness = 220f),
@@ -192,32 +194,60 @@ fun ShopScreen(
                                 .fillMaxWidth()
                                 .padding(18.dp),
                         ) {
-                            // Top row: Offline badge + action buttons
+                            // Top row: Food/COSHH pill + Offline icon + actions
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
-                                Surface(
-                                    shape = RoundedCornerShape(50),
-                                    color = listTheme.accent.copy(alpha = if (isDark) 0.28f else 0.14f),
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    Surface(
+                                        shape = RoundedCornerShape(50),
+                                        color = activeType.accentColor.copy(alpha = if (isDark) 0.30f else 0.16f),
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.OfflinePin,
-                                            contentDescription = null,
-                                            tint = listTheme.accent,
-                                            modifier = Modifier.size(14.dp),
-                                        )
-                                        Spacer(modifier = Modifier.width(5.dp))
-                                        Text(
-                                            text = stringResource(R.string.label_offline_badge),
-                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                            color = listTheme.accent,
-                                        )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                        ) {
+                                            Icon(
+                                                imageVector = activeType.icon,
+                                                contentDescription = null,
+                                                tint = activeType.accentColor,
+                                                modifier = Modifier.size(13.dp),
+                                            )
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text(
+                                                text = activeType.shortLabel.uppercase(),
+                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                color = activeType.accentColor,
+                                            )
+                                        }
+                                    }
+
+                                    Surface(
+                                        shape = RoundedCornerShape(50),
+                                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.OfflinePin,
+                                                contentDescription = stringResource(R.string.label_offline_badge),
+                                                tint = listTheme.accent,
+                                                modifier = Modifier.size(13.dp),
+                                            )
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text(
+                                                text = "Offline",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
                                     }
                                 }
 
@@ -321,7 +351,6 @@ fun ShopScreen(
 
                             Spacer(modifier = Modifier.height(6.dp))
 
-                            // Clickable active list switcher title
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
@@ -346,7 +375,7 @@ fun ShopScreen(
                                 }
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Text(
-                                    text = activeSummary?.list?.name ?: "My Market List",
+                                    text = activeSummary?.list?.name ?: "Daily Food Order",
                                     style = MaterialTheme.typography.headlineMedium,
                                     color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1,
@@ -363,7 +392,6 @@ fun ShopScreen(
 
                             Spacer(modifier = Modifier.height(14.dp))
 
-                            // Progress bar + counter readout
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -391,8 +419,8 @@ fun ShopScreen(
                                 text = when {
                                     uiState.activeItems.isEmpty() -> "Ready to add your first card"
                                     uiState.pendingCount == 0 -> "All picked up!"
-                                    uiState.pendingCount == 1 -> "1 card left to grab"
-                                    else -> "${uiState.pendingCount} cards left to grab"
+                                    uiState.pendingCount == 1 -> "1 card left to buy"
+                                    else -> "${uiState.pendingCount} cards left to buy"
                                 },
                                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -436,7 +464,7 @@ fun ShopScreen(
                 }
             }
 
-            // Colorful Category Filter Strip
+            // Colourful Category Filter Strip (Food OR COSHH categories matching the active list)
             item(span = { GridItemSpan(maxLineSpan) }, key = "category_strip") {
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -454,7 +482,7 @@ fun ShopScreen(
                         )
                     }
                     items(
-                        items = ShoppingCategory.entries.sortedByDescending { uiState.categoryCounts[it] ?: 0 },
+                        items = typeCategories.sortedByDescending { uiState.categoryCounts[it] ?: 0 },
                         key = { it.key },
                     ) { category ->
                         CategoryFilterPill(
@@ -472,7 +500,6 @@ fun ShopScreen(
                 }
             }
 
-            // Empty States
             if (uiState.activeItems.isEmpty() && !uiState.isLoading) {
                 item(span = { GridItemSpan(maxLineSpan) }, key = "empty_list") {
                     EmptyStateCard(
@@ -499,7 +526,6 @@ fun ShopScreen(
                     )
                 }
             } else {
-                // Pending ("To Grab") Section
                 if (uiState.filteredPendingItems.isEmpty() && uiState.pendingCount == 0 && uiState.selectedCategory == null) {
                     item(span = { GridItemSpan(maxLineSpan) }, key = "all_done_banner") {
                         Surface(
@@ -601,7 +627,6 @@ fun ShopScreen(
                     }
                 }
 
-                // Collapsible "In Basket" Section
                 if (uiState.filteredCheckedItems.isNotEmpty()) {
                     item(span = { GridItemSpan(maxLineSpan) }, key = "in_basket_header") {
                         Row(

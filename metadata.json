@@ -1,6 +1,6 @@
 {
-  "name": "BasketGrid",
-  "description": "Offline visual shopping list manager with colorful category card grids, quick tap staples, meal kits, and local on-device storage.",
+  "name": "Shopping list and Menu",
+  "description": "Offline UK shopping list and daily menu manager for Food and COSHH orders, with colourful category cards and automatic list creation from menus.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
