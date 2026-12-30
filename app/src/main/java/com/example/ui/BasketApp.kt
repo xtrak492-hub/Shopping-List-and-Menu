@@ -58,6 +58,7 @@ import com.example.ui.components.MenuEditorSheet
 import com.example.ui.components.PriceCompareSheet
 import com.example.ui.screens.ListsScreen
 import com.example.ui.screens.MenusScreen
+import com.example.ui.screens.ModeChooserScreen
 import com.example.ui.screens.ShopScreen
 
 private data class NavEntry(
@@ -93,12 +94,16 @@ private val NavEntries = listOf(
 )
 
 @Composable
-fun BasketApp(
-    viewModel: BasketViewModel,
-    onSwitchMode: () -> Unit,
-    onSignOut: (() -> Unit)? = null,
-) {
+fun BasketApp(viewModel: BasketViewModel) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    if (!uiState.hasChosenMode) {
+        ModeChooserScreen(
+            onChooseOffline = { viewModel.chooseMode(online = false) },
+            onChooseOnline = { viewModel.chooseMode(online = true) },
+        )
+        return
+    }
 
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -289,8 +294,7 @@ fun BasketApp(
                                     showListSheet = true
                                 }
                             },
-                            onSwitchMode = onSwitchMode,
-                            onSignOut = onSignOut,
+                            onSwitchMode = viewModel::reopenModeChooser,
                             onRequestClearChecked = { showClearCheckedConfirm = true },
                             onUncheckAll = viewModel::uncheckAllItems,
                         )

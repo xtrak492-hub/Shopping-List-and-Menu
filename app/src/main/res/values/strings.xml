@@ -46,15 +46,7 @@
     <string name="label_mode_title">Choose how to use the app</string>
     <string name="label_mode_subtitle">You can switch between Offline and Online mode anytime from the menu.</string>
     <string name="label_offline_desc">Disables all online and live supermarket features. Everything stays strictly on this device.</string>
-    <string name="label_online_desc">Sign in with Google for automatic real-time cloud sync plus live supermarket price links for Tesco, ASDA, Lidl, Morrisons &amp; ALDI.</string>
-    <string name="label_firebase_note">Online mode uses Google Sign-In and Cloud Firestore to automatically keep your lists, menus, and prices up to date in real time.</string>
-    <string name="label_auth_title">Sign in for Online mode</string>
-    <string name="label_auth_subtitle">Connect your Google Account to auto-sync your shopping lists, menus, and saved UK supermarket prices across devices.</string>
-    <string name="label_auth_feature_sync">Automatic real-time cloud updates for lists &amp; menus</string>
-    <string name="label_auth_feature_prices">Live Tesco, ASDA, Lidl, Morrisons &amp; ALDI price comparison</string>
-    <string name="action_sign_in_google">Sign in with Google</string>
-    <string name="action_sign_out">Sign out</string>
-    <string name="action_use_offline_instead">Use OFFLINE instead</string>
+    <string name="label_online_desc">Enables live supermarket price search links for Tesco, ASDA, Lidl, Morrisons &amp; ALDI plus cheapest-store tracking.</string>
     <string name="label_item_name">Item name</string>
     <string name="label_quantity">Quantity</string>
     <string name="label_list_name">List name</string>

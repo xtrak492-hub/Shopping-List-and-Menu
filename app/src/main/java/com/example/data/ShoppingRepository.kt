@@ -8,14 +8,14 @@ data class DraftIngredient(
     val quantity: Int = 1,
 )
 
-class ShoppingRepository(private val dao: ShoppingDao) : ShoppingDataSource {
+class ShoppingRepository(private val dao: ShoppingDao) {
 
     val allLists: Flow<List<ShoppingListEntity>> = dao.observeAllLists()
     val allItems: Flow<List<ShoppingItemEntity>> = dao.observeAllItems()
     val allMenus: Flow<List<MenuEntity>> = dao.observeAllMenus()
     val allMenuIngredients: Flow<List<MenuIngredientEntity>> = dao.observeAllMenuIngredients()
 
-    override val listSummaries: Flow<List<ShoppingListSummary>> = combine(allLists, allItems) { lists, items ->
+    val listSummaries: Flow<List<ShoppingListSummary>> = combine(allLists, allItems) { lists, items ->
         val grouped = items.groupBy { it.listId }
         lists.map { list ->
             val listItems = grouped[list.id].orEmpty()
@@ -35,7 +35,7 @@ class ShoppingRepository(private val dao: ShoppingDao) : ShoppingDataSource {
         }
     }
 
-    override val menusWithIngredients: Flow<List<MenuWithIngredients>> = combine(
+    val menusWithIngredients: Flow<List<MenuWithIngredients>> = combine(
         allMenus,
         allMenuIngredients,
         allLists,
@@ -51,9 +51,9 @@ class ShoppingRepository(private val dao: ShoppingDao) : ShoppingDataSource {
         }
     }
 
-    override fun observeItems(listId: Long): Flow<List<ShoppingItemEntity>> = dao.observeItemsForList(listId)
+    fun observeItems(listId: Long): Flow<List<ShoppingItemEntity>> = dao.observeItemsForList(listId)
 
-    override suspend fun createMenuWithLinkedList(
+    suspend fun createMenuWithLinkedList(
         name: String,
         dishesNote: String,
         themeKey: String,
@@ -123,7 +123,7 @@ class ShoppingRepository(private val dao: ShoppingDao) : ShoppingDataSource {
         return menuId to listId
     }
 
-    override suspend fun updateMenu(
+    suspend fun updateMenu(
         original: MenuEntity,
         name: String,
         dishesNote: String,
@@ -165,13 +165,13 @@ class ShoppingRepository(private val dao: ShoppingDao) : ShoppingDataSource {
         }
     }
 
-    override suspend fun deleteMenu(menu: MenuEntity) {
+    suspend fun deleteMenu(menu: MenuEntity) {
         dao.deleteMenu(menu)
     }
 
-    override suspend fun syncMenuIngredientsToList(
+    suspend fun syncMenuIngredientsToList(
         menu: MenuEntity,
-        explicitTargetListId: Long?,
+        explicitTargetListId: Long? = null,
     ): Pair<Long, Int> {
         val now = System.currentTimeMillis()
         val existingLinked = menu.linkedListId?.let { dao.getListById(it) }
@@ -220,7 +220,7 @@ class ShoppingRepository(private val dao: ShoppingDao) : ShoppingDataSource {
         return targetListId to toInsert.size
     }
 
-    override suspend fun createList(
+    suspend fun createList(
         name: String,
         themeKey: String,
         iconKey: String,
@@ -239,15 +239,15 @@ class ShoppingRepository(private val dao: ShoppingDao) : ShoppingDataSource {
         )
     }
 
-    override suspend fun updateList(list: ShoppingListEntity) {
+    suspend fun updateList(list: ShoppingListEntity) {
         dao.updateList(list.copy(updatedAt = System.currentTimeMillis()))
     }
 
-    override suspend fun deleteList(list: ShoppingListEntity) {
+    suspend fun deleteList(list: ShoppingListEntity) {
         dao.deleteList(list)
     }
 
-    override suspend fun duplicateList(source: ShoppingListEntity): Long {
+    suspend fun duplicateList(source: ShoppingListEntity): Long {
         val now = System.currentTimeMillis()
         val newListId = dao.insertList(
             ShoppingListEntity(
@@ -277,7 +277,7 @@ class ShoppingRepository(private val dao: ShoppingDao) : ShoppingDataSource {
         return newListId
     }
 
-    override suspend fun addItem(
+    suspend fun addItem(
         listId: Long,
         name: String,
         quantity: Int,
@@ -296,24 +296,24 @@ class ShoppingRepository(private val dao: ShoppingDao) : ShoppingDataSource {
         return id
     }
 
-    override suspend fun restoreItem(item: ShoppingItemEntity) {
+    suspend fun restoreItem(item: ShoppingItemEntity) {
         dao.insertItem(item)
         dao.touchList(item.listId)
     }
 
-    override suspend fun restoreItems(items: List<ShoppingItemEntity>) {
+    suspend fun restoreItems(items: List<ShoppingItemEntity>) {
         if (items.isEmpty()) return
         dao.insertItems(items)
         dao.touchList(items.first().listId)
     }
 
-    override suspend fun updateItem(item: ShoppingItemEntity) {
+    suspend fun updateItem(item: ShoppingItemEntity) {
         val now = System.currentTimeMillis()
         dao.updateItem(item.copy(updatedAt = now))
         dao.touchList(item.listId, now)
     }
 
-    override suspend fun updateItemPrices(
+    suspend fun updateItemPrices(
         item: ShoppingItemEntity,
         tesco: Double?,
         asda: Double?,
@@ -335,18 +335,18 @@ class ShoppingRepository(private val dao: ShoppingDao) : ShoppingDataSource {
         dao.touchList(item.listId, now)
     }
 
-    override suspend fun deleteItem(item: ShoppingItemEntity) {
+    suspend fun deleteItem(item: ShoppingItemEntity) {
         dao.deleteItem(item)
         dao.touchList(item.listId)
     }
 
-    override suspend fun toggleChecked(item: ShoppingItemEntity) {
+    suspend fun toggleChecked(item: ShoppingItemEntity) {
         val now = System.currentTimeMillis()
         dao.setItemChecked(item.id, !item.isChecked, now)
         dao.touchList(item.listId, now)
     }
 
-    override suspend fun adjustQuantity(item: ShoppingItemEntity, delta: Int) {
+    suspend fun adjustQuantity(item: ShoppingItemEntity, delta: Int) {
         val newQty = (item.quantity + delta).coerceIn(1, 99)
         if (newQty == item.quantity) return
         val now = System.currentTimeMillis()
@@ -354,14 +354,14 @@ class ShoppingRepository(private val dao: ShoppingDao) : ShoppingDataSource {
         dao.touchList(item.listId, now)
     }
 
-    override suspend fun clearChecked(listId: Long): List<ShoppingItemEntity> {
+    suspend fun clearChecked(listId: Long): List<ShoppingItemEntity> {
         val checked = dao.getItemsForListOnce(listId).filter { it.isChecked }
         dao.clearCheckedItems(listId)
         dao.touchList(listId)
         return checked
     }
 
-    override suspend fun uncheckAll(listId: Long) {
+    suspend fun uncheckAll(listId: Long) {
         val now = System.currentTimeMillis()
         dao.uncheckAllItems(listId, now)
         dao.touchList(listId, now)

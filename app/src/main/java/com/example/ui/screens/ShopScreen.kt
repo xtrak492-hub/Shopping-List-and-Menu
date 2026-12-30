@@ -30,7 +30,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
@@ -99,7 +98,6 @@ fun ShopScreen(
     onOpenLists: () -> Unit,
     onEditCurrentList: () -> Unit,
     onSwitchMode: () -> Unit,
-    onSignOut: (() -> Unit)? = null,
     onRequestClearChecked: () -> Unit,
     onUncheckAll: () -> Unit,
     modifier: Modifier = Modifier,
@@ -292,29 +290,6 @@ fun ShopScreen(
                                                     onSwitchMode()
                                                 },
                                             )
-                                            if (onSignOut != null) {
-                                                DropdownMenuItem(
-                                                    text = {
-                                                        Column {
-                                                            Text(stringResource(R.string.action_sign_out))
-                                                            uiState.signedInEmail?.let { email ->
-                                                                Text(
-                                                                    text = email,
-                                                                    style = MaterialTheme.typography.labelSmall,
-                                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                                    maxLines = 1,
-                                                                    overflow = TextOverflow.Ellipsis,
-                                                                )
-                                                            }
-                                                        }
-                                                    },
-                                                    leadingIcon = { Icon(Icons.AutoMirrored.Rounded.Logout, null) },
-                                                    onClick = {
-                                                        menuExpanded = false
-                                                        onSignOut()
-                                                    },
-                                                )
-                                            }
                                             if (activeSummary != null) {
                                                 DropdownMenuItem(
                                                     text = { Text(stringResource(R.string.action_rename_list)) },
