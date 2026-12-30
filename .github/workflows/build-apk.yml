@@ -53,6 +53,17 @@ jobs:
         with:
           gradle-version: '9.3.1'
 
+      - name: Restore google-services.json from secret (optional)
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ ! -f app/google-services.json ] && [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+            echo "Restored app/google-services.json from GOOGLE_SERVICES_JSON secret."
+          elif [ ! -f app/google-services.json ]; then
+            echo "::warning::app/google-services.json is missing and GOOGLE_SERVICES_JSON secret is not set. AI Chat will be disabled in this APK build, while shopping lists, menus, supermarket links, and printing will work normally."
+          fi
+
       - name: Build Debug APK
         run: |
           if [ -f gradlew ] && [ -f gradle/wrapper/gradle-wrapper.jar ]; then
