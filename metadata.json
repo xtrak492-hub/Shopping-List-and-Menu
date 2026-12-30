@@ -1,0 +1,6 @@
+{
+  "name": "BasketGrid",
+  "description": "Offline visual shopping list manager with colorful category card grids, quick tap staples, meal kits, and local on-device storage.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

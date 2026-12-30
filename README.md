@@ -1,11 +1,19 @@
-<div align="center">
+# BasketGrid
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+Offline visual shopping list app for Android built with Jetpack Compose, Material 3, and local Room storage. No internet permission, no sign-up, and no login required.
 
-  <h1>Built with AI Studio</h2>
+## Download the APK via GitHub Actions
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+1. Open the **Actions** tab in this repository.
+2. Select the latest **Build BasketGrid APK** workflow run (or click **Run workflow**).
+3. Scroll to **Artifacts** and download **`basketgrid-apk`**.
+4. Unzip the downloaded file to get **`app-debug.apk`** and install it on your Android device.
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+## Build locally (Android Studio)
 
-</div>
+1. Open this folder in Android Studio and let Gradle sync.
+2. In the terminal, create the debug keystore if it doesn't exist:
+   ```bash
+   keytool -genkeypair -v -keystore debug.keystore -alias androiddebugkey -storepass android -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+   ```
+3. Run **Build → Generate App Bundles or APKs → Generate APKs** (or `./gradlew :app:assembleDebug`).

@@ -1,0 +1,29 @@
+package com.example.data
+
+import android.content.Context
+import androidx.room.Database
+import androidx.room.Room
+import androidx.room.RoomDatabase
+
+@Database(
+    entities = [ShoppingListEntity::class, ShoppingItemEntity::class],
+    version = 1,
+    exportSchema = false,
+)
+abstract class BasketDatabase : RoomDatabase() {
+    abstract fun shoppingDao(): ShoppingDao
+
+    companion object {
+        @Volatile
+        private var INSTANCE: BasketDatabase? = null
+
+        fun getInstance(context: Context): BasketDatabase =
+            INSTANCE ?: synchronized(this) {
+                INSTANCE ?: Room.databaseBuilder(
+                    context.applicationContext,
+                    BasketDatabase::class.java,
+                    "basketgrid_offline.db",
+                ).build().also { INSTANCE = it }
+            }
+    }
+}

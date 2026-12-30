@@ -1,0 +1,36 @@
+package com.example
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.data.BasketDatabase
+import com.example.data.ShoppingRepository
+import com.example.ui.BasketApp
+import com.example.ui.BasketViewModel
+import com.example.ui.theme.BasketGridTheme
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+
+        val database = BasketDatabase.getInstance(applicationContext)
+        val repository = ShoppingRepository(database.shoppingDao())
+
+        setContent {
+            BasketGridTheme {
+                val basketViewModel: BasketViewModel = viewModel(
+                    factory = viewModelFactory {
+                        addInitializer(BasketViewModel::class) {
+                            BasketViewModel(repository)
+                        }
+                    },
+                )
+                BasketApp(viewModel = basketViewModel)
+            }
+        }
+    }
+}
