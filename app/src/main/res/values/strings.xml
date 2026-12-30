@@ -35,6 +35,16 @@
     <string name="action_close">Close</string>
     <string name="action_send_message">Send message</string>
     <string name="action_clear_chat">Clear chat</string>
+    <string name="action_voice_input">Start voice input</string>
+    <string name="action_stop_listening">Stop listening</string>
+    <string name="action_voice_replies_on">Read AI replies aloud</string>
+    <string name="action_voice_replies_off">Mute AI replies</string>
+    <string name="view_mode_list">List view</string>
+    <string name="view_mode_tile">Tile view</string>
+    <string name="view_mode_grid">Grid view</string>
+    <string name="label_listening">Listening…</string>
+    <string name="voice_permission_denied">Microphone permission is needed for voice control.</string>
+    <string name="voice_not_available">Voice recognition is not available on this device.</string>
     <string name="label_all">All</string>
     <string name="label_food">Food</string>
     <string name="label_coshh">COSHH</string>

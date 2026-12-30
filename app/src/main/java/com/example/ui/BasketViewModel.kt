@@ -11,6 +11,7 @@ import com.example.data.ShoppingListEntity
 import com.example.data.ShoppingListSummary
 import com.example.data.ShoppingRepository
 import com.example.data.ShoppingType
+import com.example.data.ShoppingViewMode
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -52,6 +53,8 @@ data class BasketUiState(
     val searchQuery: String = "",
     val isSearchActive: Boolean = false,
     val isCheckedExpanded: Boolean = true,
+    val shoppingViewMode: ShoppingViewMode = ShoppingViewMode.GRID,
+    val voiceReplyEnabled: Boolean = false,
 ) {
     val activeListId: Long? get() = activeList?.list?.id
     val activeShoppingType: ShoppingType get() = activeList?.shoppingType ?: ShoppingType.FOOD
@@ -68,6 +71,8 @@ private data class FilterState(
     val searchQuery: String = "",
     val isSearchActive: Boolean = false,
     val isCheckedExpanded: Boolean = true,
+    val shoppingViewMode: ShoppingViewMode = ShoppingViewMode.GRID,
+    val voiceReplyEnabled: Boolean = false,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -80,6 +85,8 @@ class BasketViewModel(
         FilterState(
             hasChosenMode = preferences.hasChosenMode(),
             isOnlineMode = preferences.isOnlineMode(),
+            shoppingViewMode = preferences.getShoppingViewMode(),
+            voiceReplyEnabled = preferences.isVoiceReplyEnabled(),
         ),
     )
 
@@ -145,6 +152,8 @@ class BasketViewModel(
             searchQuery = filter.searchQuery,
             isSearchActive = filter.isSearchActive,
             isCheckedExpanded = filter.isCheckedExpanded,
+            shoppingViewMode = filter.shoppingViewMode,
+            voiceReplyEnabled = filter.voiceReplyEnabled,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -152,6 +161,8 @@ class BasketViewModel(
         initialValue = BasketUiState(
             hasChosenMode = preferences.hasChosenMode(),
             isOnlineMode = preferences.isOnlineMode(),
+            shoppingViewMode = preferences.getShoppingViewMode(),
+            voiceReplyEnabled = preferences.isVoiceReplyEnabled(),
         ),
     )
 
@@ -203,6 +214,17 @@ class BasketViewModel(
 
     fun toggleCheckedExpanded() {
         filters.value = filters.value.copy(isCheckedExpanded = !filters.value.isCheckedExpanded)
+    }
+
+    fun setShoppingViewMode(mode: ShoppingViewMode) {
+        preferences.setShoppingViewMode(mode)
+        filters.value = filters.value.copy(shoppingViewMode = mode)
+    }
+
+    fun toggleVoiceReplyEnabled() {
+        val next = !filters.value.voiceReplyEnabled
+        preferences.setVoiceReplyEnabled(next)
+        filters.value = filters.value.copy(voiceReplyEnabled = next)
     }
 
     fun toggleItemChecked(item: ShoppingItemEntity) {

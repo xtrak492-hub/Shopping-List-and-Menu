@@ -339,6 +339,7 @@ fun BasketApp(
                             onSwitchMode = viewModel::reopenModeChooser,
                             onRequestClearChecked = { showClearCheckedConfirm = true },
                             onUncheckAll = viewModel::uncheckAllItems,
+                            onSelectViewMode = viewModel::setShoppingViewMode,
                         )
 
                         BasketDestination.MENUS -> MenusScreen(
@@ -387,6 +388,8 @@ fun BasketApp(
                         BasketDestination.CHAT -> ChatScreen(
                             uiState = chatUiState,
                             activeListName = uiState.activeList?.list?.name,
+                            voiceReplyEnabled = uiState.voiceReplyEnabled,
+                            onToggleVoiceReply = viewModel::toggleVoiceReplyEnabled,
                             onSendMessage = { text ->
                                 chatViewModel.sendMessage(
                                     rawText = text,

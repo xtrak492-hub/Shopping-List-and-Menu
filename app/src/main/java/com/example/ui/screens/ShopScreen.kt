@@ -78,9 +78,13 @@ import com.example.R
 import com.example.data.ListIcon
 import com.example.data.ListTheme
 import com.example.data.ShoppingItemEntity
+import com.example.data.ShoppingViewMode
 import com.example.ui.BasketUiState
 import com.example.ui.components.LocalArtImage
 import com.example.ui.components.ShoppingItemCard
+import com.example.ui.components.ShoppingItemListRow
+import com.example.ui.components.ShoppingItemTile
+import com.example.ui.components.ViewModeSwitcher
 import com.example.ui.theme.LocalIsDarkTheme
 import java.util.Locale
 
@@ -102,6 +106,7 @@ fun ShopScreen(
     onSwitchMode: () -> Unit,
     onRequestClearChecked: () -> Unit,
     onUncheckAll: () -> Unit,
+    onSelectViewMode: (ShoppingViewMode) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val isDark = LocalIsDarkTheme.current
@@ -532,24 +537,68 @@ fun ShopScreen(
                     }
                 } else if (uiState.filteredPendingItems.isNotEmpty()) {
                     item(span = { GridItemSpan(maxLineSpan) }, key = "to_grab_header") {
-                        Text(
-                            text = "${stringResource(R.string.label_to_grab)} · ${uiState.filteredPendingItems.size}",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onBackground,
-                            modifier = Modifier.padding(top = 4.dp),
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 4.dp),
+                        ) {
+                            Text(
+                                text = "${stringResource(R.string.label_to_grab)} · ${uiState.filteredPendingItems.size}",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onBackground,
+                            )
+                            ViewModeSwitcher(
+                                currentMode = uiState.shoppingViewMode,
+                                accentColor = listTheme.accent,
+                                onSelectMode = onSelectViewMode,
+                            )
+                        }
                     }
-                    items(uiState.filteredPendingItems, key = { "pending_${it.id}" }) { item ->
-                        ShoppingItemCard(
-                            item = item,
-                            shoppingType = activeType,
-                            isOnlineMode = uiState.isOnlineMode,
-                            onToggleChecked = { onToggleItemChecked(item) },
-                            onIncrement = { onIncrementQty(item) },
-                            onDecrement = { onDecrementQty(item) },
-                            onEdit = { onEditItem(item) },
-                            onComparePrices = { onComparePrices(item) },
-                        )
+                    items(
+                        items = uiState.filteredPendingItems,
+                        key = { "pending_${uiState.shoppingViewMode.key}_${it.id}" },
+                        span = {
+                            if (uiState.shoppingViewMode == ShoppingViewMode.GRID) {
+                                GridItemSpan(1)
+                            } else {
+                                GridItemSpan(maxLineSpan)
+                            }
+                        },
+                    ) { item ->
+                        when (uiState.shoppingViewMode) {
+                            ShoppingViewMode.LIST -> ShoppingItemListRow(
+                                item = item,
+                                shoppingType = activeType,
+                                isOnlineMode = uiState.isOnlineMode,
+                                onToggleChecked = { onToggleItemChecked(item) },
+                                onIncrement = { onIncrementQty(item) },
+                                onDecrement = { onDecrementQty(item) },
+                                onEdit = { onEditItem(item) },
+                                onComparePrices = { onComparePrices(item) },
+                            )
+                            ShoppingViewMode.TILE -> ShoppingItemTile(
+                                item = item,
+                                shoppingType = activeType,
+                                isOnlineMode = uiState.isOnlineMode,
+                                onToggleChecked = { onToggleItemChecked(item) },
+                                onIncrement = { onIncrementQty(item) },
+                                onDecrement = { onDecrementQty(item) },
+                                onEdit = { onEditItem(item) },
+                                onComparePrices = { onComparePrices(item) },
+                            )
+                            ShoppingViewMode.GRID -> ShoppingItemCard(
+                                item = item,
+                                shoppingType = activeType,
+                                isOnlineMode = uiState.isOnlineMode,
+                                onToggleChecked = { onToggleItemChecked(item) },
+                                onIncrement = { onIncrementQty(item) },
+                                onDecrement = { onDecrementQty(item) },
+                                onEdit = { onEditItem(item) },
+                                onComparePrices = { onComparePrices(item) },
+                            )
+                        }
                     }
                 }
 
@@ -599,17 +648,49 @@ fun ShopScreen(
                     }
 
                     if (uiState.isCheckedExpanded) {
-                        items(uiState.filteredCheckedItems, key = { "checked_${it.id}" }) { item ->
-                            ShoppingItemCard(
-                                item = item,
-                                shoppingType = activeType,
-                                isOnlineMode = uiState.isOnlineMode,
-                                onToggleChecked = { onToggleItemChecked(item) },
-                                onIncrement = { onIncrementQty(item) },
-                                onDecrement = { onDecrementQty(item) },
-                                onEdit = { onEditItem(item) },
-                                onComparePrices = { onComparePrices(item) },
-                            )
+                        items(
+                            items = uiState.filteredCheckedItems,
+                            key = { "checked_${uiState.shoppingViewMode.key}_${it.id}" },
+                            span = {
+                                if (uiState.shoppingViewMode == ShoppingViewMode.GRID) {
+                                    GridItemSpan(1)
+                                } else {
+                                    GridItemSpan(maxLineSpan)
+                                }
+                            },
+                        ) { item ->
+                            when (uiState.shoppingViewMode) {
+                                ShoppingViewMode.LIST -> ShoppingItemListRow(
+                                    item = item,
+                                    shoppingType = activeType,
+                                    isOnlineMode = uiState.isOnlineMode,
+                                    onToggleChecked = { onToggleItemChecked(item) },
+                                    onIncrement = { onIncrementQty(item) },
+                                    onDecrement = { onDecrementQty(item) },
+                                    onEdit = { onEditItem(item) },
+                                    onComparePrices = { onComparePrices(item) },
+                                )
+                                ShoppingViewMode.TILE -> ShoppingItemTile(
+                                    item = item,
+                                    shoppingType = activeType,
+                                    isOnlineMode = uiState.isOnlineMode,
+                                    onToggleChecked = { onToggleItemChecked(item) },
+                                    onIncrement = { onIncrementQty(item) },
+                                    onDecrement = { onDecrementQty(item) },
+                                    onEdit = { onEditItem(item) },
+                                    onComparePrices = { onComparePrices(item) },
+                                )
+                                ShoppingViewMode.GRID -> ShoppingItemCard(
+                                    item = item,
+                                    shoppingType = activeType,
+                                    isOnlineMode = uiState.isOnlineMode,
+                                    onToggleChecked = { onToggleItemChecked(item) },
+                                    onIncrement = { onIncrementQty(item) },
+                                    onDecrement = { onDecrementQty(item) },
+                                    onEdit = { onEditItem(item) },
+                                    onComparePrices = { onComparePrices(item) },
+                                )
+                            }
                         }
                     }
                 }
