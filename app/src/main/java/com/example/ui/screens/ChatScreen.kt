@@ -26,6 +26,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material3.CircularProgressIndicator
@@ -57,18 +58,17 @@ import com.example.ui.ChatMessage
 import com.example.ui.ChatUiState
 
 private val SuggestedPrompts = listOf(
-    "Suggest 3 quick UK weeknight dinners with ingredients",
-    "What can I cook with the items on my current list?",
-    "Give me a COSHH kitchen cleaning shopping checklist",
-    "Plan a budget 3-day menu for a family of 4",
+    "Add milk, eggs, and bread to my shopping list",
+    "Create a Friday dinner menu with spaghetti bolognese",
+    "Create a COSHH kitchen cleaning list",
+    "What can I cook with the items on my list?",
 )
 
 @Composable
 fun ChatScreen(
     uiState: ChatUiState,
     activeListName: String?,
-    activeListSummary: String?,
-    onSendMessage: (String, String?) -> Unit,
+    onSendMessage: (String) -> Unit,
     onClearChat: () -> Unit,
     onDismissError: () -> Unit,
     modifier: Modifier = Modifier,
@@ -76,7 +76,7 @@ fun ChatScreen(
     var inputText by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
 
-    LaunchedEffect(uiState.messages.size, uiState.messages.lastOrNull()?.text?.length) {
+    LaunchedEffect(uiState.messages.size, uiState.messages.lastOrNull()?.id) {
         if (uiState.messages.isNotEmpty()) {
             listState.animateScrollToItem(uiState.messages.lastIndex)
         }
@@ -84,9 +84,7 @@ fun ChatScreen(
 
     fun submit(text: String) {
         if (text.isBlank() || uiState.isGenerating) return
-        val includeContext = text.contains("list", ignoreCase = true) ||
-            text.contains("cook", ignoreCase = true)
-        onSendMessage(text, if (includeContext) activeListSummary else null)
+        onSendMessage(text)
         inputText = ""
     }
 
@@ -131,9 +129,9 @@ fun ChatScreen(
                         )
                         Text(
                             text = if (activeListName != null) {
-                                "Using \"$activeListName\" when asked"
+                                "Memory on • Can edit \"$activeListName\" & menus"
                             } else {
-                                stringResource(R.string.label_chat_subtitle)
+                                "Memory on • Can create & edit lists & menus"
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -335,39 +333,73 @@ private fun ChatBubble(message: ChatMessage) {
         bottomEnd = if (message.isUser) 6.dp else 20.dp,
     )
 
-    Row(
-        horizontalArrangement = arrangement,
+    Column(
+        horizontalAlignment = if (message.isUser) Alignment.End else Alignment.Start,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Surface(
-            color = bubbleColor,
-            shape = shape,
-            modifier = Modifier.widthIn(max = 310.dp),
+        Row(
+            horizontalArrangement = arrangement,
+            modifier = Modifier.fillMaxWidth(),
         ) {
-            if (!message.isUser && message.isStreaming && message.text.isEmpty()) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                ) {
-                    CircularProgressIndicator(
-                        color = MaterialTheme.colorScheme.primary,
-                        strokeWidth = 2.dp,
-                        modifier = Modifier.size(16.dp),
-                    )
+            Surface(
+                color = bubbleColor,
+                shape = shape,
+                modifier = Modifier.widthIn(max = 310.dp),
+            ) {
+                if (!message.isUser && message.isPending) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    ) {
+                        CircularProgressIndicator(
+                            color = MaterialTheme.colorScheme.primary,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(
+                            text = "Working…",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                } else {
                     Text(
-                        text = "Thinking…",
+                        text = message.text,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = contentColor,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                     )
                 }
-            } else {
-                Text(
-                    text = message.text,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = contentColor,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                )
+            }
+        }
+
+        if (!message.isUser && message.actions.isNotEmpty()) {
+            message.actions.forEach { actionSummary ->
+                Surface(
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.widthIn(max = 310.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.CheckCircle,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(
+                            text = actionSummary,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                    }
+                }
             }
         }
     }

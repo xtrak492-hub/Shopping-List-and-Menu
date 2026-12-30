@@ -387,13 +387,15 @@ fun BasketApp(
                         BasketDestination.CHAT -> ChatScreen(
                             uiState = chatUiState,
                             activeListName = uiState.activeList?.list?.name,
-                            activeListSummary = remember(uiState.activeList?.list?.name, uiState.activeItems) {
-                                val listName = uiState.activeList?.list?.name ?: return@remember null
-                                val itemNames = uiState.activeItems.filter { !it.isChecked }
-                                    .joinToString(", ") { "${it.name} x${it.quantity}" }
-                                if (itemNames.isBlank()) listName else "$listName — $itemNames"
+                            onSendMessage = { text ->
+                                chatViewModel.sendMessage(
+                                    rawText = text,
+                                    activeListId = uiState.activeList?.list?.id,
+                                    onActiveListSuggested = { newListId ->
+                                        viewModel.selectList(newListId, switchToShop = false)
+                                    },
+                                )
                             },
-                            onSendMessage = chatViewModel::sendMessage,
                             onClearChat = chatViewModel::clearChat,
                             onDismissError = chatViewModel::dismissError,
                         )

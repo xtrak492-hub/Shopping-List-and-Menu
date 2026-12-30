@@ -369,4 +369,33 @@ class ShoppingRepository(private val dao: ShoppingDao) {
         dao.uncheckAllItems(listId, now)
         dao.touchList(listId, now)
     }
+
+    // Snapshot helpers for AI assistant
+    suspend fun getAllListsOnce(): List<ShoppingListEntity> = dao.getAllListsOnce()
+    suspend fun getAllItemsOnce(): List<ShoppingItemEntity> = dao.getAllItemsOnce()
+    suspend fun getAllMenusOnce(): List<MenuEntity> = dao.getAllMenusOnce()
+    suspend fun getAllMenuIngredientsOnce(): List<MenuIngredientEntity> = dao.getAllMenuIngredientsOnce()
+
+    // Persistent chat history
+    val chatMessages: Flow<List<ChatMessageEntity>> = dao.observeChatMessages()
+
+    suspend fun getRecentChatMessagesOnce(limit: Int = 20): List<ChatMessageEntity> =
+        dao.getRecentChatMessagesOnce(limit).reversed()
+
+    suspend fun saveChatMessage(
+        text: String,
+        isUser: Boolean,
+        actionsSummary: String = "",
+    ): Long = dao.insertChatMessage(
+        ChatMessageEntity(
+            text = text,
+            isUser = isUser,
+            actionsSummary = actionsSummary,
+            createdAt = System.currentTimeMillis(),
+        ),
+    )
+
+    suspend fun clearChatHistory() {
+        dao.clearChatMessages()
+    }
 }

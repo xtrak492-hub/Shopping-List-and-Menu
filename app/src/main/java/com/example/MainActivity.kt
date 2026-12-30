@@ -35,7 +35,13 @@ class MainActivity : ComponentActivity() {
                         }
                     },
                 )
-                val chatViewModel: ChatViewModel = viewModel()
+                val chatViewModel: ChatViewModel = viewModel(
+                    factory = viewModelFactory {
+                        addInitializer(ChatViewModel::class) {
+                            ChatViewModel(repository)
+                        }
+                    },
+                )
                 BasketApp(
                     viewModel = basketViewModel,
                     chatViewModel = chatViewModel,

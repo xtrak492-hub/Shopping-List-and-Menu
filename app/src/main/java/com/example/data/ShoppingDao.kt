@@ -89,4 +89,30 @@ interface ShoppingDao {
 
     @Query("DELETE FROM menu_ingredients WHERE menuId = :menuId")
     suspend fun deleteIngredientsForMenu(menuId: Long)
+
+    // Snapshot queries for AI assistant actions
+    @Query("SELECT * FROM shopping_lists ORDER BY updatedAt DESC, id DESC")
+    suspend fun getAllListsOnce(): List<ShoppingListEntity>
+
+    @Query("SELECT * FROM shopping_items ORDER BY isChecked ASC, updatedAt DESC, id DESC")
+    suspend fun getAllItemsOnce(): List<ShoppingItemEntity>
+
+    @Query("SELECT * FROM menus ORDER BY updatedAt DESC, id DESC")
+    suspend fun getAllMenusOnce(): List<MenuEntity>
+
+    @Query("SELECT * FROM menu_ingredients ORDER BY id ASC")
+    suspend fun getAllMenuIngredientsOnce(): List<MenuIngredientEntity>
+
+    // Persistent chat history
+    @Query("SELECT * FROM chat_messages ORDER BY createdAt ASC, id ASC")
+    fun observeChatMessages(): Flow<List<ChatMessageEntity>>
+
+    @Query("SELECT * FROM chat_messages ORDER BY createdAt DESC, id DESC LIMIT :limit")
+    suspend fun getRecentChatMessagesOnce(limit: Int): List<ChatMessageEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertChatMessage(message: ChatMessageEntity): Long
+
+    @Query("DELETE FROM chat_messages")
+    suspend fun clearChatMessages()
 }

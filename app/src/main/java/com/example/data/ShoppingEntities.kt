@@ -103,3 +103,12 @@ data class MenuWithIngredients(
     val ingredients: List<MenuIngredientEntity>,
     val linkedListName: String?,
 )
+
+@Entity(tableName = "chat_messages")
+data class ChatMessageEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val text: String,
+    val isUser: Boolean,
+    val actionsSummary: String = "",
+    val createdAt: Long = System.currentTimeMillis(),
+)
