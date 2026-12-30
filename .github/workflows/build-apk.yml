@@ -77,15 +77,14 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="latest"
-          TITLE="Shopping list and Menu (Latest Build #${{ github.run_number }})"
-          NOTES="Automatic APK build from commit ${{ github.sha }}."
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" shopping-list-and-menu.apk --clobber
-            gh release edit "$TAG" --title "$TITLE" --notes "$NOTES" --latest
+          if [ "${{ github.run_attempt }}" = "1" ]; then
+            TAG="v1.0.${{ github.run_number }}"
           else
-            gh release create "$TAG" shopping-list-and-menu.apk \
-              --title "$TITLE" \
-              --notes "$NOTES" \
-              --latest
+            TAG="v1.0.${{ github.run_number }}-${{ github.run_attempt }}"
           fi
+          TITLE="Shopping list and Menu ($TAG)"
+          NOTES="Automatic APK build from commit ${{ github.sha }}."
+          gh release create "$TAG" shopping-list-and-menu.apk \
+            --title "$TITLE" \
+            --notes "$NOTES" \
+            --latest
