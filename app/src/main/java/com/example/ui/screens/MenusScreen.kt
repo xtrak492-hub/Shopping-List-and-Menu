@@ -61,7 +61,6 @@ import com.example.R
 import com.example.data.ListTheme
 import com.example.data.MenuEntity
 import com.example.data.MenuWithIngredients
-import com.example.data.ShoppingCategory
 import com.example.ui.BasketUiState
 import com.example.ui.theme.LocalIsDarkTheme
 
@@ -348,30 +347,18 @@ private fun MenuCard(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     item.ingredients.take(6).forEach { ing ->
-                        val cat = remember(ing.categoryKey) { ShoppingCategory.fromKey(ing.categoryKey) }
                         Surface(
                             shape = RoundedCornerShape(50),
                             color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
-                            border = BorderStroke(0.8.dp, cat.accentColor.copy(alpha = 0.3f)),
+                            border = BorderStroke(0.8.dp, theme.accent.copy(alpha = 0.3f)),
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
+                            Text(
+                                text = "${ing.name} ×${ing.quantity}",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
                                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(7.dp)
-                                        .clip(CircleShape)
-                                        .background(cat.accentColor),
-                                )
-                                Spacer(modifier = Modifier.width(5.dp))
-                                Text(
-                                    text = "${ing.name} (${ing.quantity} ${ing.unit})",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                )
-                            }
+                            )
                         }
                     }
                     if (item.ingredients.size > 6) {

@@ -1,6 +1,6 @@
 {
   "name": "Shopping list and Menu",
-  "description": "Offline UK shopping list and daily menu manager for Food and COSHH orders, with colourful category cards and automatic list creation from menus.",
+  "description": "UK shopping list and daily menu manager with Offline local mode and Online mode featuring Google Sign-In, real-time cloud auto-sync, Food and COSHH lists, and Tesco/ASDA/Lidl/Morrisons/ALDI price comparison links.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

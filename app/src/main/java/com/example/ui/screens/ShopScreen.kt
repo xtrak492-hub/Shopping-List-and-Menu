@@ -23,29 +23,27 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.OfflinePin
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -79,29 +77,29 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.ListIcon
 import com.example.data.ListTheme
-import com.example.data.ShoppingCategory
 import com.example.data.ShoppingItemEntity
 import com.example.ui.BasketUiState
-import com.example.ui.components.CategoryFilterPill
 import com.example.ui.components.LocalArtImage
 import com.example.ui.components.ShoppingItemCard
 import com.example.ui.theme.LocalIsDarkTheme
+import java.util.Locale
 
 @Composable
 fun ShopScreen(
     uiState: BasketUiState,
-    onSelectCategory: (ShoppingCategory?) -> Unit,
     onToggleSearch: () -> Unit,
     onSearchQueryChange: (String) -> Unit,
-    onToggleGroupedView: () -> Unit,
     onToggleCheckedExpanded: () -> Unit,
     onToggleItemChecked: (ShoppingItemEntity) -> Unit,
     onIncrementQty: (ShoppingItemEntity) -> Unit,
     onDecrementQty: (ShoppingItemEntity) -> Unit,
     onEditItem: (ShoppingItemEntity) -> Unit,
+    onComparePrices: (ShoppingItemEntity) -> Unit,
     onOpenAddItem: () -> Unit,
     onOpenLists: () -> Unit,
     onEditCurrentList: () -> Unit,
+    onSwitchMode: () -> Unit,
+    onSignOut: (() -> Unit)? = null,
     onRequestClearChecked: () -> Unit,
     onUncheckAll: () -> Unit,
     modifier: Modifier = Modifier,
@@ -115,7 +113,6 @@ fun ShopScreen(
     val listIcon = remember(activeSummary?.list?.iconKey) {
         ListIcon.fromKey(activeSummary?.list?.iconKey ?: ListIcon.BASKET.key)
     }
-    val typeCategories = remember(activeType) { ShoppingCategory.forType(activeType) }
     val animatedProgress by animateFloatAsState(
         targetValue = activeSummary?.progress ?: 0f,
         animationSpec = spring(stiffness = 220f),
@@ -142,7 +139,6 @@ fun ShopScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
-            // Illustrated Hero Header Card
             item(span = { GridItemSpan(maxLineSpan) }, key = "hero_header") {
                 Surface(
                     shape = RoundedCornerShape(26.dp),
@@ -194,7 +190,6 @@ fun ShopScreen(
                                 .fillMaxWidth()
                                 .padding(18.dp),
                         ) {
-                            // Top row: Food/COSHH pill + Offline icon + actions
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -227,24 +222,31 @@ fun ShopScreen(
                                         }
                                     }
 
+                                    // Mode switcher chip
                                     Surface(
                                         shape = RoundedCornerShape(50),
-                                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+                                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.82f),
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(50))
+                                            .clickable(onClick = onSwitchMode)
+                                            .testTag("mode_status_chip"),
                                     ) {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
                                         ) {
                                             Icon(
-                                                imageVector = Icons.Rounded.OfflinePin,
-                                                contentDescription = stringResource(R.string.label_offline_badge),
-                                                tint = listTheme.accent,
+                                                imageVector = if (uiState.isOnlineMode) Icons.Rounded.Public else Icons.Rounded.CloudOff,
+                                                contentDescription = stringResource(R.string.action_switch_mode),
+                                                tint = if (uiState.isOnlineMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                                 modifier = Modifier.size(13.dp),
                                             )
                                             Spacer(modifier = Modifier.width(4.dp))
                                             Text(
-                                                text = "Offline",
-                                                style = MaterialTheme.typography.labelSmall,
+                                                text = stringResource(
+                                                    if (uiState.isOnlineMode) R.string.label_online_badge else R.string.label_offline_badge,
+                                                ),
+                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             )
                                         }
@@ -259,24 +261,6 @@ fun ShopScreen(
                                         Icon(
                                             imageVector = if (uiState.isSearchActive) Icons.Rounded.Close else Icons.Rounded.Search,
                                             contentDescription = stringResource(R.string.action_search),
-                                            tint = MaterialTheme.colorScheme.onSurface,
-                                        )
-                                    }
-                                    IconButton(
-                                        onClick = onToggleGroupedView,
-                                        modifier = Modifier.testTag("toggle_view_button"),
-                                    ) {
-                                        Icon(
-                                            imageVector = if (uiState.isGroupedByCategory) {
-                                                Icons.Rounded.GridView
-                                            } else {
-                                                Icons.Rounded.ViewAgenda
-                                            },
-                                            contentDescription = if (uiState.isGroupedByCategory) {
-                                                stringResource(R.string.label_grid_view)
-                                            } else {
-                                                stringResource(R.string.label_grouped_view)
-                                            },
                                             tint = MaterialTheme.colorScheme.onSurface,
                                         )
                                     }
@@ -295,6 +279,42 @@ fun ShopScreen(
                                             expanded = menuExpanded,
                                             onDismissRequest = { menuExpanded = false },
                                         ) {
+                                            DropdownMenuItem(
+                                                text = { Text(stringResource(R.string.action_switch_mode)) },
+                                                leadingIcon = {
+                                                    Icon(
+                                                        if (uiState.isOnlineMode) Icons.Rounded.CloudOff else Icons.Rounded.Public,
+                                                        null,
+                                                    )
+                                                },
+                                                onClick = {
+                                                    menuExpanded = false
+                                                    onSwitchMode()
+                                                },
+                                            )
+                                            if (onSignOut != null) {
+                                                DropdownMenuItem(
+                                                    text = {
+                                                        Column {
+                                                            Text(stringResource(R.string.action_sign_out))
+                                                            uiState.signedInEmail?.let { email ->
+                                                                Text(
+                                                                    text = email,
+                                                                    style = MaterialTheme.typography.labelSmall,
+                                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                    maxLines = 1,
+                                                                    overflow = TextOverflow.Ellipsis,
+                                                                )
+                                                            }
+                                                        }
+                                                    },
+                                                    leadingIcon = { Icon(Icons.AutoMirrored.Rounded.Logout, null) },
+                                                    onClick = {
+                                                        menuExpanded = false
+                                                        onSignOut()
+                                                    },
+                                                )
+                                            }
                                             if (activeSummary != null) {
                                                 DropdownMenuItem(
                                                     text = { Text(stringResource(R.string.action_rename_list)) },
@@ -305,27 +325,6 @@ fun ShopScreen(
                                                     },
                                                 )
                                             }
-                                            DropdownMenuItem(
-                                                text = {
-                                                    Text(
-                                                        if (uiState.isGroupedByCategory) {
-                                                            stringResource(R.string.label_grid_view)
-                                                        } else {
-                                                            stringResource(R.string.label_grouped_view)
-                                                        },
-                                                    )
-                                                },
-                                                leadingIcon = {
-                                                    Icon(
-                                                        if (uiState.isGroupedByCategory) Icons.Rounded.GridView else Icons.Rounded.ViewAgenda,
-                                                        null,
-                                                    )
-                                                },
-                                                onClick = {
-                                                    menuExpanded = false
-                                                    onToggleGroupedView()
-                                                },
-                                            )
                                             if (uiState.checkedCount > 0) {
                                                 DropdownMenuItem(
                                                     text = { Text(stringResource(R.string.action_uncheck_all)) },
@@ -375,7 +374,7 @@ fun ShopScreen(
                                 }
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Text(
-                                    text = activeSummary?.list?.name ?: "Daily Food Order",
+                                    text = activeSummary?.list?.name ?: "Shopping List",
                                     style = MaterialTheme.typography.headlineMedium,
                                     color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1,
@@ -415,22 +414,35 @@ fun ShopScreen(
                             }
 
                             Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                text = when {
-                                    uiState.activeItems.isEmpty() -> "Ready to add your first card"
-                                    uiState.pendingCount == 0 -> "All picked up!"
-                                    uiState.pendingCount == 1 -> "1 card left to buy"
-                                    else -> "${uiState.pendingCount} cards left to buy"
-                                },
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                modifier = Modifier.fillMaxWidth(0.84f),
+                            ) {
+                                Text(
+                                    text = when {
+                                        uiState.activeItems.isEmpty() -> "Ready to add your first card"
+                                        uiState.pendingCount == 0 -> "All picked up!"
+                                        uiState.pendingCount == 1 -> "1 card left to buy"
+                                        else -> "${uiState.pendingCount} cards left to buy"
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+
+                                if (uiState.isOnlineMode && (activeSummary?.estimatedBestTotal ?: 0.0) > 0.0) {
+                                    Text(
+                                        text = String.format(Locale.UK, "Est. £%.2f", activeSummary!!.estimatedBestTotal),
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = listTheme.accent,
+                                    )
+                                }
+                            }
                         }
                     }
                 }
             }
 
-            // Expandable Search Field
             item(span = { GridItemSpan(maxLineSpan) }, key = "search_bar") {
                 AnimatedVisibility(
                     visible = uiState.isSearchActive,
@@ -464,43 +476,7 @@ fun ShopScreen(
                 }
             }
 
-            // Colourful Category Filter Strip (Food OR COSHH categories matching the active list)
-            item(span = { GridItemSpan(maxLineSpan) }, key = "category_strip") {
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(vertical = 2.dp),
-                ) {
-                    item(key = "all_chip") {
-                        CategoryFilterPill(
-                            label = stringResource(R.string.label_all),
-                            count = uiState.pendingCount,
-                            selected = uiState.selectedCategory == null,
-                            accentColor = listTheme.accent,
-                            icon = null,
-                            onClick = { onSelectCategory(null) },
-                            modifier = Modifier.testTag("filter_all"),
-                        )
-                    }
-                    items(
-                        items = typeCategories.sortedByDescending { uiState.categoryCounts[it] ?: 0 },
-                        key = { it.key },
-                    ) { category ->
-                        CategoryFilterPill(
-                            label = category.shortLabel,
-                            count = uiState.categoryCounts[category] ?: 0,
-                            selected = uiState.selectedCategory == category,
-                            accentColor = category.accentColor,
-                            icon = category.icon,
-                            onClick = {
-                                onSelectCategory(if (uiState.selectedCategory == category) null else category)
-                            },
-                            modifier = Modifier.testTag("filter_${category.key}"),
-                        )
-                    }
-                }
-            }
-
-            if (uiState.activeItems.isEmpty() && !uiState.isLoading) {
+            if (uiState.activeItems.isEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }, key = "empty_list") {
                     EmptyStateCard(
                         imageRes = R.drawable.img_empty_basket_1798643766042,
@@ -518,15 +494,12 @@ fun ShopScreen(
                         imageCd = stringResource(R.string.cd_empty_basket),
                         title = stringResource(R.string.empty_search_title),
                         subtitle = stringResource(R.string.empty_search_subtitle),
-                        actionLabel = stringResource(R.string.label_all),
-                        onAction = {
-                            onSelectCategory(null)
-                            onSearchQueryChange("")
-                        },
+                        actionLabel = stringResource(R.string.action_clear_search),
+                        onAction = { onSearchQueryChange("") },
                     )
                 }
             } else {
-                if (uiState.filteredPendingItems.isEmpty() && uiState.pendingCount == 0 && uiState.selectedCategory == null) {
+                if (uiState.filteredPendingItems.isEmpty() && uiState.pendingCount == 0) {
                     item(span = { GridItemSpan(maxLineSpan) }, key = "all_done_banner") {
                         Surface(
                             shape = RoundedCornerShape(22.dp),
@@ -560,70 +533,25 @@ fun ShopScreen(
                         }
                     }
                 } else if (uiState.filteredPendingItems.isNotEmpty()) {
-                    if (uiState.isGroupedByCategory) {
-                        val grouped = uiState.filteredPendingItems.groupBy { ShoppingCategory.fromKey(it.categoryKey) }
-                        ShoppingCategory.entries.filter { grouped.containsKey(it) }.forEach { cat ->
-                            val catItems = grouped[cat].orEmpty()
-                            item(span = { GridItemSpan(maxLineSpan) }, key = "group_header_${cat.key}") {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.padding(top = 6.dp, bottom = 2.dp),
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(10.dp)
-                                            .clip(CircleShape)
-                                            .background(cat.accentColor),
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = cat.label,
-                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.onBackground,
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = "${catItems.size}",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = cat.accentColor,
-                                    )
-                                }
-                            }
-                            items(catItems, key = { "pending_${it.id}" }) { item ->
-                                ShoppingItemCard(
-                                    item = item,
-                                    onToggleChecked = { onToggleItemChecked(item) },
-                                    onIncrement = { onIncrementQty(item) },
-                                    onDecrement = { onDecrementQty(item) },
-                                    onEdit = { onEditItem(item) },
-                                )
-                            }
-                        }
-                    } else {
-                        item(span = { GridItemSpan(maxLineSpan) }, key = "to_grab_header") {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 4.dp),
-                            ) {
-                                Text(
-                                    text = "${stringResource(R.string.label_to_grab)} · ${uiState.filteredPendingItems.size}",
-                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onBackground,
-                                )
-                            }
-                        }
-                        items(uiState.filteredPendingItems, key = { "pending_${it.id}" }) { item ->
-                            ShoppingItemCard(
-                                item = item,
-                                onToggleChecked = { onToggleItemChecked(item) },
-                                onIncrement = { onIncrementQty(item) },
-                                onDecrement = { onDecrementQty(item) },
-                                onEdit = { onEditItem(item) },
-                            )
-                        }
+                    item(span = { GridItemSpan(maxLineSpan) }, key = "to_grab_header") {
+                        Text(
+                            text = "${stringResource(R.string.label_to_grab)} · ${uiState.filteredPendingItems.size}",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                    }
+                    items(uiState.filteredPendingItems, key = { "pending_${it.id}" }) { item ->
+                        ShoppingItemCard(
+                            item = item,
+                            shoppingType = activeType,
+                            isOnlineMode = uiState.isOnlineMode,
+                            onToggleChecked = { onToggleItemChecked(item) },
+                            onIncrement = { onIncrementQty(item) },
+                            onDecrement = { onDecrementQty(item) },
+                            onEdit = { onEditItem(item) },
+                            onComparePrices = { onComparePrices(item) },
+                        )
                     }
                 }
 
@@ -676,10 +604,13 @@ fun ShopScreen(
                         items(uiState.filteredCheckedItems, key = { "checked_${it.id}" }) { item ->
                             ShoppingItemCard(
                                 item = item,
+                                shoppingType = activeType,
+                                isOnlineMode = uiState.isOnlineMode,
                                 onToggleChecked = { onToggleItemChecked(item) },
                                 onIncrement = { onIncrementQty(item) },
                                 onDecrement = { onDecrementQty(item) },
                                 onEdit = { onEditItem(item) },
+                                onComparePrices = { onComparePrices(item) },
                             )
                         }
                     }

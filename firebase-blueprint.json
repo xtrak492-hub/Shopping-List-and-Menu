@@ -1,0 +1,195 @@
+{
+  "entities": {
+    "ShoppingList": {
+      "title": "ShoppingList",
+      "description": "A user's Food or COSHH shopping list, optionally linked to a daily menu.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name of the shopping list (1..120 chars)."
+        },
+        "themeKey": {
+          "type": "string",
+          "description": "Card colour theme key."
+        },
+        "iconKey": {
+          "type": "string",
+          "description": "List icon key."
+        },
+        "shoppingTypeKey": {
+          "type": "string",
+          "enum": ["food", "coshh"],
+          "description": "Whether this is a Food or COSHH shopping list."
+        },
+        "linkedMenuId": {
+          "type": "string",
+          "description": "Optional Firestore document ID of the linked menu."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "name", "themeKey", "iconKey", "shoppingTypeKey", "createdAt", "updatedAt"]
+    },
+    "ShoppingItem": {
+      "title": "ShoppingItem",
+      "description": "An item card inside a user's shopping list with optional UK supermarket £ prices.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "listId": {
+          "type": "string",
+          "description": "Firestore document ID of the parent shopping list."
+        },
+        "name": {
+          "type": "string",
+          "description": "Item name (1..160 chars)."
+        },
+        "quantity": {
+          "type": "integer",
+          "description": "Item quantity (1..99)."
+        },
+        "checked": {
+          "type": "boolean",
+          "description": "Whether the item has been ticked into the trolley."
+        },
+        "priceTesco": {
+          "type": "number",
+          "description": "Optional saved Tesco price in GBP."
+        },
+        "priceAsda": {
+          "type": "number",
+          "description": "Optional saved ASDA price in GBP."
+        },
+        "priceLidl": {
+          "type": "number",
+          "description": "Optional saved Lidl price in GBP."
+        },
+        "priceMorrisons": {
+          "type": "number",
+          "description": "Optional saved Morrisons price in GBP."
+        },
+        "priceAldi": {
+          "type": "number",
+          "description": "Optional saved ALDI price in GBP."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "listId", "name", "quantity", "checked", "createdAt", "updatedAt"]
+    },
+    "Menu": {
+      "title": "Menu",
+      "description": "A daily menu linked to an auto-created Food shopping list of the same name.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "name": {
+          "type": "string",
+          "description": "Day's menu name (1..120 chars)."
+        },
+        "dishesNote": {
+          "type": "string",
+          "description": "Optional dishes note (0..500 chars)."
+        },
+        "themeKey": {
+          "type": "string",
+          "description": "Card colour theme key."
+        },
+        "linkedListId": {
+          "type": "string",
+          "description": "Optional Firestore document ID of the linked shopping list."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "name", "dishesNote", "themeKey", "createdAt", "updatedAt"]
+    },
+    "MenuIngredient": {
+      "title": "MenuIngredient",
+      "description": "An ingredient required for a user's daily menu.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "menuId": {
+          "type": "string",
+          "description": "Firestore document ID of the parent menu."
+        },
+        "name": {
+          "type": "string",
+          "description": "Ingredient name (1..160 chars)."
+        },
+        "quantity": {
+          "type": "integer",
+          "description": "Ingredient quantity (1..99)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "menuId", "name", "quantity", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/shoppingLists/{listId}": {
+      "schema": { "$ref": "#/entities/ShoppingList" },
+      "description": "User-owned Food and COSHH shopping lists."
+    },
+    "/users/{userId}/shoppingItems/{itemId}": {
+      "schema": { "$ref": "#/entities/ShoppingItem" },
+      "description": "User-owned shopping list items and saved UK supermarket £ prices."
+    },
+    "/users/{userId}/menus/{menuId}": {
+      "schema": { "$ref": "#/entities/Menu" },
+      "description": "User-owned daily menus."
+    },
+    "/users/{userId}/menuIngredients/{ingredientId}": {
+      "schema": { "$ref": "#/entities/MenuIngredient" },
+      "description": "User-owned ingredients for daily menus."
+    }
+  }
+}

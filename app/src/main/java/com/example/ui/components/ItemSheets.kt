@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -8,30 +10,27 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.OpenInBrowser
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.RestaurantMenu
 import androidx.compose.material3.Button
@@ -60,55 +59,37 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.R
-import com.example.data.CommonUnits
 import com.example.data.DraftIngredient
-import com.example.data.FoodQuickStaples
 import com.example.data.ListIcon
 import com.example.data.ListTheme
 import com.example.data.MenuDayPresets
 import com.example.data.MenuWithIngredients
-import com.example.data.ShoppingCategory
 import com.example.data.ShoppingItemEntity
 import com.example.data.ShoppingListEntity
 import com.example.data.ShoppingType
-import com.example.data.StaplePreset
-import com.example.data.quickStaplesForType
+import com.example.data.UkSupermarket
 import com.example.ui.theme.LocalIsDarkTheme
+import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddOrEditItemSheet(
     editingItem: ShoppingItemEntity?,
-    initialCategory: ShoppingCategory,
     shoppingType: ShoppingType,
     onDismiss: () -> Unit,
-    onSave: (name: String, category: ShoppingCategory, quantity: Int, unit: String, note: String) -> Unit,
-    onQuickAddStaple: (StaplePreset) -> Unit,
+    onSave: (name: String, quantity: Int) -> Unit,
     onDelete: ((ShoppingItemEntity) -> Unit)? = null,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val isDark = LocalIsDarkTheme.current
-
-    val availableCategories = remember(shoppingType) { ShoppingCategory.forType(shoppingType) }
-    val defaultCat = remember(initialCategory, shoppingType) {
-        if (initialCategory.shoppingType == shoppingType) initialCategory else availableCategories.first()
-    }
-
     var name by remember(editingItem) { mutableStateOf(editingItem?.name ?: "") }
-    var note by remember(editingItem) { mutableStateOf(editingItem?.note ?: "") }
-    var category by remember(editingItem, defaultCat) {
-        mutableStateOf(
-            if (editingItem != null) ShoppingCategory.fromKey(editingItem.categoryKey) else defaultCat,
-        )
-    }
     var quantity by remember(editingItem) { mutableIntStateOf(editingItem?.quantity ?: 1) }
-    var unit by remember(editingItem) { mutableStateOf(editingItem?.unit ?: "pcs") }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -156,86 +137,7 @@ fun AddOrEditItemSheet(
                 }
             }
 
-            if (editingItem == null) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "${shoppingType.shortLabel} ${stringResource(R.string.label_quick_staples)}",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-
-                val filteredStaples = remember(category, shoppingType) {
-                    val pool = quickStaplesForType(shoppingType)
-                    val primary = pool.filter { it.category == category }
-                    val others = pool.filter { it.category != category }
-                    primary + others
-                }
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(2),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 176.dp),
-                ) {
-                    items(filteredStaples.take(6), key = { "${it.category.key}_${it.name}" }) { preset ->
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = preset.category.tint(isDark),
-                            border = BorderStroke(1.dp, preset.category.accentColor.copy(alpha = 0.25f)),
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .clip(RoundedCornerShape(16.dp))
-                                .clickable { onQuickAddStaple(preset) }
-                                .testTag("staple_${preset.name.lowercase().replace(" ", "_")}"),
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-                            ) {
-                                CategoryIconBadge(
-                                    category = preset.category,
-                                    size = 32.dp,
-                                    iconSize = 17.dp,
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = preset.name,
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Text(
-                                        text = "${preset.quantity} ${preset.unit}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = preset.category.accentColor,
-                                    )
-                                }
-                                Icon(
-                                    imageVector = Icons.Rounded.Add,
-                                    contentDescription = null,
-                                    tint = preset.category.accentColor,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Spacer(modifier = Modifier.height(14.dp))
-                Text(
-                    text = stringResource(R.string.label_custom_item),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
             OutlinedTextField(
                 value = name,
@@ -244,8 +146,8 @@ fun AddOrEditItemSheet(
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = category.accentColor,
-                    focusedLabelColor = category.accentColor,
+                    focusedBorderColor = shoppingType.accentColor,
+                    focusedLabelColor = shoppingType.accentColor,
                     unfocusedContainerColor = MaterialTheme.colorScheme.surface,
                     focusedContainerColor = MaterialTheme.colorScheme.surface,
                 ),
@@ -254,75 +156,7 @@ fun AddOrEditItemSheet(
                     .testTag("item_name_input"),
             )
 
-            Spacer(modifier = Modifier.height(10.dp))
-
-            OutlinedTextField(
-                value = note,
-                onValueChange = { note = it },
-                label = { Text(stringResource(R.string.label_item_note)) },
-                singleLine = true,
-                shape = RoundedCornerShape(16.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = category.accentColor,
-                    focusedLabelColor = category.accentColor,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                    focusedContainerColor = MaterialTheme.colorScheme.surface,
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("item_note_input"),
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Text(
-                text = stringResource(R.string.label_category),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(end = 8.dp),
-            ) {
-                items(availableCategories, key = { it.key }) { cat ->
-                    val isSelected = cat == category
-                    Surface(
-                        shape = RoundedCornerShape(18.dp),
-                        color = if (isSelected) cat.accentColor else cat.tint(isDark),
-                        border = BorderStroke(
-                            width = if (isSelected) 0.dp else 1.dp,
-                            color = if (isSelected) Color.Transparent else cat.accentColor.copy(alpha = 0.25f),
-                        ),
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .clip(RoundedCornerShape(18.dp))
-                            .clickable { category = cat }
-                            .testTag("pick_category_${cat.key}"),
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                        ) {
-                            Icon(
-                                imageVector = cat.icon,
-                                contentDescription = null,
-                                tint = if (isSelected) Color.White else cat.accentColor,
-                                modifier = Modifier.size(22.dp),
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = cat.shortLabel,
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(18.dp))
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -349,7 +183,7 @@ fun AddOrEditItemSheet(
                         Text(
                             text = quantity.toString(),
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            modifier = Modifier.padding(horizontal = 10.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp),
                         )
                         IconButton(
                             onClick = { if (quantity < 99) quantity++ },
@@ -357,43 +191,6 @@ fun AddOrEditItemSheet(
                         ) {
                             Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.action_increase_qty))
                         }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Text(
-                text = stringResource(R.string.label_unit),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                CommonUnits.forEach { u ->
-                    val selected = u == unit
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = if (selected) category.accentColor else MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(
-                            1.dp,
-                            if (selected) category.accentColor else MaterialTheme.colorScheme.outlineVariant,
-                        ),
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .clip(RoundedCornerShape(50))
-                            .clickable { unit = u },
-                    ) {
-                        Text(
-                            text = u,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-                        )
                     }
                 }
             }
@@ -427,12 +224,12 @@ fun AddOrEditItemSheet(
 
                 Button(
                     onClick = {
-                        onSave(name.trim(), category, quantity, unit, note.trim())
+                        onSave(name.trim(), quantity)
                         onDismiss()
                     },
                     enabled = name.isNotBlank(),
                     shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = category.accentColor),
+                    colors = ButtonDefaults.buttonColors(containerColor = shoppingType.accentColor),
                     modifier = Modifier
                         .weight(1f)
                         .height(52.dp)
@@ -453,6 +250,208 @@ fun AddOrEditItemSheet(
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                     )
                 }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PriceCompareSheet(
+    item: ShoppingItemEntity,
+    onDismiss: () -> Unit,
+    onSavePrices: (tesco: Double?, asda: Double?, lidl: Double?, morrisons: Double?, aldi: Double?) -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val context = LocalContext.current
+    val isDark = LocalIsDarkTheme.current
+
+    fun Double?.toInput(): String = if (this != null && this > 0.0) String.format(Locale.UK, "%.2f", this) else ""
+
+    var tesco by remember(item) { mutableStateOf(item.priceTesco.toInput()) }
+    var asda by remember(item) { mutableStateOf(item.priceAsda.toInput()) }
+    var lidl by remember(item) { mutableStateOf(item.priceLidl.toInput()) }
+    var morrisons by remember(item) { mutableStateOf(item.priceMorrisons.toInput()) }
+    var aldi by remember(item) { mutableStateOf(item.priceAldi.toInput()) }
+
+    val parsedPrices = mapOf(
+        UkSupermarket.TESCO to tesco.toDoubleOrNull()?.takeIf { it > 0.0 },
+        UkSupermarket.ASDA to asda.toDoubleOrNull()?.takeIf { it > 0.0 },
+        UkSupermarket.LIDL to lidl.toDoubleOrNull()?.takeIf { it > 0.0 },
+        UkSupermarket.MORRISONS to morrisons.toDoubleOrNull()?.takeIf { it > 0.0 },
+        UkSupermarket.ALDI to aldi.toDoubleOrNull()?.takeIf { it > 0.0 },
+    )
+    val cheapestStore = parsedPrices.entries
+        .mapNotNull { (store, price) -> price?.let { store to it } }
+        .minByOrNull { it.second }?.first
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.background,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 28.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.label_supermarket_prices),
+                        style = MaterialTheme.typography.headlineSmall,
+                    )
+                    Text(
+                        text = item.name,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                IconButton(onClick = onDismiss) {
+                    Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.action_close))
+                }
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = "Tap any store to open its live UK search, then record the £ price you find to highlight the cheapest option.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            val rows = listOf(
+                Triple(UkSupermarket.TESCO, tesco) { v: String -> tesco = v },
+                Triple(UkSupermarket.ASDA, asda) { v: String -> asda = v },
+                Triple(UkSupermarket.LIDL, lidl) { v: String -> lidl = v },
+                Triple(UkSupermarket.MORRISONS, morrisons) { v: String -> morrisons = v },
+                Triple(UkSupermarket.ALDI, aldi) { v: String -> aldi = v },
+            )
+
+            rows.forEach { (store, value, onChange) ->
+                val isCheapest = store == cheapestStore
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = store.brandColor.copy(alpha = if (isDark) 0.16f else 0.08f),
+                    border = BorderStroke(
+                        width = if (isCheapest) 2.dp else 1.dp,
+                        color = if (isCheapest) store.brandColor else store.brandColor.copy(alpha = 0.25f),
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 5.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = store.displayName,
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = store.brandColor,
+                                )
+                                if (isCheapest) {
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Surface(
+                                        shape = RoundedCornerShape(50),
+                                        color = store.brandColor,
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.label_cheapest),
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = Color.White,
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                        )
+                                    }
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable {
+                                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(store.searchUrlFor(item.name)))
+                                        context.startActivity(intent)
+                                    }
+                                    .padding(vertical = 4.dp, horizontal = 2.dp)
+                                    .testTag("open_store_${store.key}"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.OpenInBrowser,
+                                    contentDescription = null,
+                                    tint = store.brandColor,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "Check live price",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = store.brandColor,
+                                )
+                            }
+                        }
+
+                        OutlinedTextField(
+                            value = value,
+                            onValueChange = { input ->
+                                if (input.matches(Regex("^\\d*\\.?\\d{0,2}$"))) {
+                                    onChange(input)
+                                }
+                            },
+                            prefix = { Text("£") },
+                            placeholder = { Text("0.00") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = store.brandColor,
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                                focusedContainerColor = MaterialTheme.colorScheme.surface,
+                            ),
+                            modifier = Modifier
+                                .width(112.dp)
+                                .testTag("price_input_${store.key}"),
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Button(
+                onClick = {
+                    onSavePrices(
+                        parsedPrices[UkSupermarket.TESCO],
+                        parsedPrices[UkSupermarket.ASDA],
+                        parsedPrices[UkSupermarket.LIDL],
+                        parsedPrices[UkSupermarket.MORRISONS],
+                        parsedPrices[UkSupermarket.ALDI],
+                    )
+                    onDismiss()
+                },
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+                    .testTag("save_prices_button"),
+            ) {
+                Text(
+                    text = "Save Prices",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                )
             }
         }
     }
@@ -520,7 +519,6 @@ fun ListEditorSheet(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Food vs COSHH Selector
             Text(
                 text = stringResource(R.string.label_shopping_type),
                 style = MaterialTheme.typography.titleSmall,
@@ -578,7 +576,6 @@ fun ListEditorSheet(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Live visual card preview
             Surface(
                 shape = RoundedCornerShape(22.dp),
                 color = theme.container(isDark),
@@ -649,9 +646,7 @@ fun ListEditorSheet(
             )
             Spacer(modifier = Modifier.height(10.dp))
 
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(ListTheme.entries, key = { it.key }) { t ->
                     val selected = t == theme
                     Box(
@@ -767,22 +762,13 @@ fun MenuEditorSheet(
     val ingredients = remember(editingMenu) {
         mutableStateListOf<DraftIngredient>().apply {
             editingMenu?.ingredients?.forEach { ing ->
-                add(
-                    DraftIngredient(
-                        name = ing.name,
-                        category = ShoppingCategory.fromKey(ing.categoryKey),
-                        quantity = ing.quantity,
-                        unit = ing.unit,
-                    ),
-                )
+                add(DraftIngredient(name = ing.name, quantity = ing.quantity))
             }
         }
     }
 
     var newIngName by remember { mutableStateOf("") }
     var newIngQty by remember { mutableIntStateOf(1) }
-    var newIngUnit by remember { mutableStateOf("kg") }
-    var newIngCategory by remember { mutableStateOf(ShoppingCategory.PRODUCE) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -951,15 +937,15 @@ fun MenuEditorSheet(
                     ingredients.forEachIndexed { idx, ing ->
                         Surface(
                             shape = RoundedCornerShape(50),
-                            color = ing.category.tint(isDark),
-                            border = BorderStroke(1.dp, ing.category.accentColor.copy(alpha = 0.35f)),
+                            color = theme.container(isDark),
+                            border = BorderStroke(1.dp, theme.accent.copy(alpha = 0.35f)),
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                                modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
                             ) {
                                 Text(
-                                    text = "${ing.name} · ${ing.quantity} ${ing.unit}",
+                                    text = "${ing.name} ×${ing.quantity}",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
@@ -974,7 +960,7 @@ fun MenuEditorSheet(
                                     Icon(
                                         imageVector = Icons.Rounded.Close,
                                         contentDescription = "Remove ${ing.name}",
-                                        tint = ing.category.accentColor,
+                                        tint = theme.accent,
                                         modifier = Modifier.size(15.dp),
                                     )
                                 }
@@ -986,54 +972,6 @@ fun MenuEditorSheet(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Quick tap UK food staples to populate menu ingredients super fast
-            Text(
-                text = "Tap to add common ingredients",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(FoodQuickStaples.take(14), key = { it.name }) { preset ->
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = preset.category.tint(isDark),
-                        border = BorderStroke(1.dp, preset.category.accentColor.copy(alpha = 0.25f)),
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .clip(RoundedCornerShape(14.dp))
-                            .clickable {
-                                if (ingredients.none { it.name.equals(preset.name, ignoreCase = true) }) {
-                                    ingredients.add(
-                                        DraftIngredient(
-                                            name = preset.name,
-                                            category = preset.category,
-                                            quantity = preset.quantity,
-                                            unit = preset.unit,
-                                        ),
-                                    )
-                                }
-                            },
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                        ) {
-                            Icon(Icons.Rounded.Add, contentDescription = null, tint = preset.category.accentColor, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = preset.name,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Add custom ingredient inline
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1042,7 +980,7 @@ fun MenuEditorSheet(
                 OutlinedTextField(
                     value = newIngName,
                     onValueChange = { newIngName = it },
-                    placeholder = { Text("Add custom ingredient") },
+                    placeholder = { Text("Add ingredient") },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
@@ -1055,9 +993,7 @@ fun MenuEditorSheet(
                             ingredients.add(
                                 DraftIngredient(
                                     name = newIngName.trim(),
-                                    category = newIngCategory,
                                     quantity = newIngQty,
-                                    unit = newIngUnit,
                                 ),
                             )
                             newIngName = ""
@@ -1079,9 +1015,14 @@ fun MenuEditorSheet(
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 modifier = Modifier.fillMaxWidth(),
             ) {
+                Text(
+                    text = stringResource(R.string.label_quantity),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = MaterialTheme.colorScheme.surface,
@@ -1097,51 +1038,6 @@ fun MenuEditorSheet(
                         }
                     }
                 }
-
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(CommonUnits) { u ->
-                        val selected = u == newIngUnit
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = if (selected) theme.accent else MaterialTheme.colorScheme.surface,
-                            border = BorderStroke(1.dp, if (selected) theme.accent else MaterialTheme.colorScheme.outlineVariant),
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .clip(RoundedCornerShape(50))
-                                .clickable { newIngUnit = u },
-                        ) {
-                            Text(
-                                text = u,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                            )
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(ShoppingCategory.forType(ShoppingType.FOOD), key = { it.key }) { cat ->
-                    val selected = cat == newIngCategory
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = if (selected) cat.accentColor else cat.tint(isDark),
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .clip(RoundedCornerShape(50))
-                            .clickable { newIngCategory = cat },
-                    ) {
-                        Text(
-                            text = cat.shortLabel,
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = if (selected) Color.White else cat.accentColor,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                        )
-                    }
-                }
             }
 
             Spacer(modifier = Modifier.height(22.dp))
@@ -1153,9 +1049,7 @@ fun MenuEditorSheet(
                         finalIngredients.add(
                             DraftIngredient(
                                 name = newIngName.trim(),
-                                category = newIngCategory,
                                 quantity = newIngQty,
-                                unit = newIngUnit,
                             ),
                         )
                     }

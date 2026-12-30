@@ -57,7 +57,6 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.ListIcon
 import com.example.data.ListTheme
-import com.example.data.ShoppingCategory
 import com.example.data.ShoppingListEntity
 import com.example.data.ShoppingListSummary
 import com.example.data.ShoppingType
@@ -66,6 +65,7 @@ import com.example.ui.components.CategoryFilterPill
 import com.example.ui.components.LocalArtImage
 import com.example.ui.components.ProgressRing
 import com.example.ui.theme.LocalIsDarkTheme
+import java.util.Locale
 
 @Composable
 fun ListsScreen(
@@ -101,7 +101,6 @@ fun ListsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
-            // Illustrated Header Banner
             item(span = { GridItemSpan(maxLineSpan) }, key = "lists_banner") {
                 Surface(
                     shape = RoundedCornerShape(26.dp),
@@ -143,7 +142,8 @@ fun ListsScreen(
                                 color = Color.White,
                             )
                             Text(
-                                text = "$foodCount Food · $coshhCount COSHH · Saved offline",
+                                text = "$foodCount Food · $coshhCount COSHH · " +
+                                    if (uiState.isOnlineMode) "Online mode" else "Offline mode",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = Color.White.copy(alpha = 0.92f),
                             )
@@ -152,7 +152,6 @@ fun ListsScreen(
                 }
             }
 
-            // Food vs COSHH Filter Bar
             item(span = { GridItemSpan(maxLineSpan) }, key = "type_filter_bar") {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -227,6 +226,7 @@ fun ListsScreen(
                     ShoppingListCard(
                         summary = summary,
                         isActive = summary.list.id == uiState.activeListId,
+                        isOnlineMode = uiState.isOnlineMode,
                         isDark = isDark,
                         onOpen = { onSelectList(summary.list.id) },
                         onEdit = { onEditList(summary.list) },
@@ -283,6 +283,7 @@ fun ListsScreen(
 private fun ShoppingListCard(
     summary: ShoppingListSummary,
     isActive: Boolean,
+    isOnlineMode: Boolean,
     isDark: Boolean,
     onOpen: () -> Unit,
     onEdit: () -> Unit,
@@ -448,43 +449,22 @@ private fun ShoppingListCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (summary.categoryKeys.isEmpty()) {
+                Column {
+                    Text(
+                        text = when {
+                            summary.totalCount == 0 -> "Empty list"
+                            summary.remainingCount == 0 -> "All ${summary.totalCount} ticked off!"
+                            else -> "${summary.remainingCount} left · ${summary.checkedCount} in trolley"
+                        },
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (isOnlineMode && summary.estimatedBestTotal > 0.0) {
+                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "Tap to start adding cards",
-                            style = MaterialTheme.typography.labelSmall,
+                            text = String.format(Locale.UK, "Est. best £%.2f", summary.estimatedBestTotal),
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                             color = theme.accent,
-                        )
-                    } else {
-                        summary.categoryKeys.forEach { key ->
-                            val cat = remember(key) { ShoppingCategory.fromKey(key) }
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier
-                                    .size(28.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)),
-                            ) {
-                                Icon(
-                                    imageVector = cat.icon,
-                                    contentDescription = cat.label,
-                                    tint = cat.accentColor,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = when {
-                                summary.totalCount == 0 -> "Empty"
-                                summary.remainingCount == 0 -> "Done!"
-                                else -> "${summary.remainingCount} left"
-                            },
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }

@@ -50,12 +50,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.MenuEntity
 import com.example.data.MenuWithIngredients
-import com.example.data.ShoppingCategory
 import com.example.data.ShoppingItemEntity
 import com.example.data.ShoppingListEntity
 import com.example.ui.components.AddOrEditItemSheet
 import com.example.ui.components.ListEditorSheet
 import com.example.ui.components.MenuEditorSheet
+import com.example.ui.components.PriceCompareSheet
 import com.example.ui.screens.ListsScreen
 import com.example.ui.screens.MenusScreen
 import com.example.ui.screens.ShopScreen
@@ -93,13 +93,18 @@ private val NavEntries = listOf(
 )
 
 @Composable
-fun BasketApp(viewModel: BasketViewModel) {
+fun BasketApp(
+    viewModel: BasketViewModel,
+    onSwitchMode: () -> Unit,
+    onSignOut: (() -> Unit)? = null,
+) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
     val snackbarHostState = remember { SnackbarHostState() }
 
     var showItemSheet by remember { mutableStateOf(false) }
     var editingItem by remember { mutableStateOf<ShoppingItemEntity?>(null) }
-    var sheetCategory by remember { mutableStateOf(ShoppingCategory.PRODUCE) }
+    var comparingItem by remember { mutableStateOf<ShoppingItemEntity?>(null) }
 
     var showListSheet by remember { mutableStateOf(false) }
     var editingList by remember { mutableStateOf<ShoppingListEntity?>(null) }
@@ -149,16 +154,11 @@ fun BasketApp(viewModel: BasketViewModel) {
     }
 
     BackHandler(
-        enabled = uiState.destination != BasketDestination.SHOP ||
-            uiState.isSearchActive ||
-            uiState.selectedCategory != null,
+        enabled = uiState.destination != BasketDestination.SHOP || uiState.isSearchActive,
     ) {
         when {
             uiState.isSearchActive -> viewModel.toggleSearch()
-            uiState.selectedCategory != null && uiState.destination == BasketDestination.SHOP ->
-                viewModel.selectCategory(null)
-            uiState.destination != BasketDestination.SHOP ->
-                viewModel.selectDestination(BasketDestination.SHOP)
+            uiState.destination != BasketDestination.SHOP -> viewModel.selectDestination(BasketDestination.SHOP)
         }
     }
 
@@ -212,8 +212,6 @@ fun BasketApp(viewModel: BasketViewModel) {
                             }
                             BasketDestination.SHOP -> {
                                 editingItem = null
-                                sheetCategory = uiState.selectedCategory
-                                    ?: ShoppingCategory.forType(uiState.activeShoppingType).first()
                                 showItemSheet = true
                             }
                         }
@@ -267,23 +265,21 @@ fun BasketApp(viewModel: BasketViewModel) {
                     when (uiState.destination) {
                         BasketDestination.SHOP -> ShopScreen(
                             uiState = uiState,
-                            onSelectCategory = viewModel::selectCategory,
                             onToggleSearch = viewModel::toggleSearch,
                             onSearchQueryChange = viewModel::updateSearchQuery,
-                            onToggleGroupedView = viewModel::toggleGroupedView,
                             onToggleCheckedExpanded = viewModel::toggleCheckedExpanded,
                             onToggleItemChecked = viewModel::toggleItemChecked,
                             onIncrementQty = { viewModel.adjustItemQuantity(it, 1) },
                             onDecrementQty = { viewModel.adjustItemQuantity(it, -1) },
                             onEditItem = { item ->
                                 editingItem = item
-                                sheetCategory = ShoppingCategory.fromKey(item.categoryKey)
                                 showItemSheet = true
+                            },
+                            onComparePrices = { item ->
+                                comparingItem = item
                             },
                             onOpenAddItem = {
                                 editingItem = null
-                                sheetCategory = uiState.selectedCategory
-                                    ?: ShoppingCategory.forType(uiState.activeShoppingType).first()
                                 showItemSheet = true
                             },
                             onOpenLists = { viewModel.selectDestination(BasketDestination.LISTS) },
@@ -293,6 +289,8 @@ fun BasketApp(viewModel: BasketViewModel) {
                                     showListSheet = true
                                 }
                             },
+                            onSwitchMode = onSwitchMode,
+                            onSignOut = onSignOut,
                             onRequestClearChecked = { showClearCheckedConfirm = true },
                             onUncheckAll = viewModel::uncheckAllItems,
                         )
@@ -338,19 +336,27 @@ fun BasketApp(viewModel: BasketViewModel) {
     if (showItemSheet) {
         AddOrEditItemSheet(
             editingItem = editingItem,
-            initialCategory = sheetCategory,
             shoppingType = uiState.activeShoppingType,
             onDismiss = { showItemSheet = false },
-            onSave = { name, category, quantity, unit, note ->
+            onSave = { name, quantity ->
                 val target = editingItem
                 if (target == null) {
-                    viewModel.addOrEnsureListAndAddItem(name, category, quantity, unit, note)
+                    viewModel.addOrEnsureListAndAddItem(name, quantity)
                 } else {
-                    viewModel.updateItem(target, name, category, quantity, unit, note)
+                    viewModel.updateItem(target, name, quantity)
                 }
             },
-            onQuickAddStaple = viewModel::quickAddStaple,
             onDelete = viewModel::deleteItem,
+        )
+    }
+
+    comparingItem?.let { item ->
+        PriceCompareSheet(
+            item = item,
+            onDismiss = { comparingItem = null },
+            onSavePrices = { tesco, asda, lidl, morrisons, aldi ->
+                viewModel.updateItemPrices(item, tesco, asda, lidl, morrisons, aldi)
+            },
         )
     }
 

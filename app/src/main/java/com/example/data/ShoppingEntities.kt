@@ -33,14 +33,29 @@ data class ShoppingItemEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val listId: Long,
     val name: String,
-    val categoryKey: String = ShoppingCategory.PRODUCE.key,
     val quantity: Int = 1,
-    val unit: String = "pcs",
-    val note: String = "",
     val isChecked: Boolean = false,
+    val priceTesco: Double? = null,
+    val priceAsda: Double? = null,
+    val priceLidl: Double? = null,
+    val priceMorrisons: Double? = null,
+    val priceAldi: Double? = null,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
-)
+) {
+    fun priceFor(store: UkSupermarket): Double? = when (store) {
+        UkSupermarket.TESCO -> priceTesco
+        UkSupermarket.ASDA -> priceAsda
+        UkSupermarket.LIDL -> priceLidl
+        UkSupermarket.MORRISONS -> priceMorrisons
+        UkSupermarket.ALDI -> priceAldi
+    }
+
+    fun cheapestStorePrice(): Pair<UkSupermarket, Double>? =
+        UkSupermarket.entries
+            .mapNotNull { store -> priceFor(store)?.takeIf { it > 0.0 }?.let { store to it } }
+            .minByOrNull { it.second }
+}
 
 @Entity(tableName = "menus")
 data class MenuEntity(
@@ -69,16 +84,14 @@ data class MenuIngredientEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val menuId: Long,
     val name: String,
-    val categoryKey: String = ShoppingCategory.PRODUCE.key,
     val quantity: Int = 1,
-    val unit: String = "pcs",
 )
 
 data class ShoppingListSummary(
     val list: ShoppingListEntity,
     val totalCount: Int,
     val checkedCount: Int,
-    val categoryKeys: List<String>,
+    val estimatedBestTotal: Double,
 ) {
     val remainingCount: Int get() = (totalCount - checkedCount).coerceAtLeast(0)
     val progress: Float get() = if (totalCount == 0) 0f else checkedCount.toFloat() / totalCount.toFloat()

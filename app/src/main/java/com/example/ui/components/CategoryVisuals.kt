@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CompareArrows
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.Icon
@@ -60,9 +61,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.R
-import com.example.data.ShoppingCategory
 import com.example.data.ShoppingItemEntity
+import com.example.data.ShoppingType
+import com.example.data.cardPaletteFor
 import com.example.ui.theme.LocalIsDarkTheme
+import java.util.Locale
 
 @Composable
 fun LocalArtImage(
@@ -87,55 +90,20 @@ fun LocalArtImage(
 }
 
 @Composable
-fun CategoryIconBadge(
-    category: ShoppingCategory,
-    size: Dp = 44.dp,
-    iconSize: Dp = 22.dp,
-    checked: Boolean = false,
-) {
-    val isDark = LocalIsDarkTheme.current
-    val bgBrush = if (checked) {
-        Brush.linearGradient(
-            listOf(
-                MaterialTheme.colorScheme.surfaceVariant,
-                MaterialTheme.colorScheme.surfaceVariant,
-            ),
-        )
-    } else {
-        Brush.linearGradient(
-            listOf(
-                category.accentColor.copy(alpha = if (isDark) 0.34f else 0.18f),
-                category.accentColor.copy(alpha = if (isDark) 0.18f else 0.08f),
-            ),
-        )
-    }
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .size(size)
-            .clip(CircleShape)
-            .background(bgBrush),
-    ) {
-        Icon(
-            imageVector = if (checked) Icons.Rounded.Check else category.icon,
-            contentDescription = null,
-            tint = if (checked) MaterialTheme.colorScheme.onSurfaceVariant else category.accentColor,
-            modifier = Modifier.size(iconSize),
-        )
-    }
-}
-
-@Composable
 fun ShoppingItemCard(
     item: ShoppingItemEntity,
+    shoppingType: ShoppingType,
+    isOnlineMode: Boolean,
     onToggleChecked: () -> Unit,
     onIncrement: () -> Unit,
     onDecrement: () -> Unit,
     onEdit: () -> Unit,
+    onComparePrices: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val isDark = LocalIsDarkTheme.current
-    val category = remember(item.categoryKey) { ShoppingCategory.fromKey(item.categoryKey) }
+    val palette = remember(item.id, shoppingType) { cardPaletteFor(item.id, shoppingType) }
+    val cheapest = remember(item) { item.cheapestStorePrice() }
     val scale by animateFloatAsState(
         targetValue = if (item.isChecked) 0.97f else 1f,
         animationSpec = spring(dampingRatio = 0.65f, stiffness = 420f),
@@ -145,7 +113,7 @@ fun ShoppingItemCard(
         targetValue = if (item.isChecked) {
             MaterialTheme.colorScheme.surfaceContainerLow
         } else {
-            category.tint(isDark)
+            palette.tint(isDark)
         },
         label = "cardBg",
     )
@@ -153,7 +121,7 @@ fun ShoppingItemCard(
         targetValue = if (item.isChecked) {
             MaterialTheme.colorScheme.outlineVariant
         } else {
-            category.accentColor.copy(alpha = if (isDark) 0.38f else 0.24f)
+            palette.accent.copy(alpha = if (isDark) 0.38f else 0.24f)
         },
         label = "borderColor",
     )
@@ -173,11 +141,11 @@ fun ShoppingItemCard(
             .clip(RoundedCornerShape(22.dp))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = ripple(color = category.accentColor),
+                indication = ripple(color = palette.accent),
                 role = Role.Checkbox,
                 onClick = onToggleChecked,
             )
-            .semantics { contentDescription = "${item.name}, ${item.quantity} ${item.unit}, $toggleLabel" }
+            .semantics { contentDescription = "${item.name}, qty ${item.quantity}, $toggleLabel" }
             .testTag("item_card_${item.id}"),
     ) {
         Column(
@@ -185,7 +153,6 @@ fun ShoppingItemCard(
                 .fillMaxWidth()
                 .alpha(if (item.isChecked) 0.72f else 1f),
         ) {
-            // Vivid top category bar gives instant visual scanning in the grid
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -194,7 +161,7 @@ fun ShoppingItemCard(
                         if (item.isChecked) {
                             MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
                         } else {
-                            category.accentColor
+                            palette.accent
                         },
                     ),
             )
@@ -209,51 +176,84 @@ fun ShoppingItemCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    CategoryIconBadge(
-                        category = category,
-                        size = 42.dp,
-                        iconSize = 21.dp,
-                        checked = item.isChecked,
-                    )
-                    // Check indicator pill
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .size(30.dp)
+                            .size(40.dp)
                             .clip(CircleShape)
                             .background(
-                                if (item.isChecked) category.accentColor else Color.White.copy(alpha = if (isDark) 0.08f else 0.78f),
-                            )
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = ripple(bounded = false, radius = 24.dp),
-                                onClick = onEdit,
-                            )
-                            .semantics { contentDescription = editLabel }
-                            .testTag("edit_item_${item.id}"),
+                                if (item.isChecked) {
+                                    Brush.linearGradient(
+                                        listOf(
+                                            MaterialTheme.colorScheme.surfaceVariant,
+                                            MaterialTheme.colorScheme.surfaceVariant,
+                                        ),
+                                    )
+                                } else {
+                                    Brush.linearGradient(
+                                        listOf(
+                                            palette.accent.copy(alpha = if (isDark) 0.34f else 0.2f),
+                                            palette.accent.copy(alpha = if (isDark) 0.18f else 0.08f),
+                                        ),
+                                    )
+                                },
+                            ),
                     ) {
                         Icon(
-                            imageVector = if (item.isChecked) Icons.Rounded.Check else Icons.Rounded.Edit,
+                            imageVector = if (item.isChecked) Icons.Rounded.Check else shoppingType.icon,
                             contentDescription = null,
-                            tint = if (item.isChecked) Color.White else category.accentColor,
-                            modifier = Modifier.size(16.dp),
+                            tint = if (item.isChecked) MaterialTheme.colorScheme.onSurfaceVariant else palette.accent,
+                            modifier = Modifier.size(20.dp),
                         )
+                    }
+
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (isOnlineMode && !item.isChecked) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .size(30.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White.copy(alpha = if (isDark) 0.1f else 0.8f))
+                                    .clickable(onClick = onComparePrices)
+                                    .semantics { contentDescription = "Compare supermarket prices" }
+                                    .testTag("compare_item_${item.id}"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.CompareArrows,
+                                    contentDescription = null,
+                                    tint = palette.accent,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(4.dp))
+                        }
+
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .size(30.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (item.isChecked) palette.accent else Color.White.copy(alpha = if (isDark) 0.08f else 0.8f),
+                                )
+                                .clickable(onClick = onEdit)
+                                .semantics { contentDescription = editLabel }
+                                .testTag("edit_item_${item.id}"),
+                        ) {
+                            Icon(
+                                imageVector = if (item.isChecked) Icons.Rounded.Check else Icons.Rounded.Edit,
+                                contentDescription = null,
+                                tint = if (item.isChecked) Color.White else palette.accent,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
                     }
                 }
 
                 Spacer(modifier = Modifier.height(10.dp))
-
-                // Category chip label
-                Text(
-                    text = category.shortLabel.uppercase(),
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                    color = if (item.isChecked) MaterialTheme.colorScheme.onSurfaceVariant else category.accentColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-
-                Spacer(modifier = Modifier.height(2.dp))
 
                 Text(
                     text = item.name,
@@ -267,25 +267,48 @@ fun ShoppingItemCard(
                     minLines = 2,
                 )
 
-                if (item.note.isNotBlank()) {
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = item.note,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                } else {
-                    Spacer(modifier = Modifier.height(18.dp))
+                if (isOnlineMode) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    if (cheapest != null) {
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = cheapest.first.brandColor.copy(alpha = if (isDark) 0.28f else 0.14f),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .clickable(onClick = onComparePrices),
+                        ) {
+                            Text(
+                                text = String.format(Locale.UK, "£%.2f · %s", cheapest.second, cheapest.first.displayName),
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = cheapest.first.brandColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            )
+                        }
+                    } else {
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = Color.White.copy(alpha = if (isDark) 0.08f else 0.72f),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .clickable(onClick = onComparePrices),
+                        ) {
+                            Text(
+                                text = "Compare prices",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = palette.accent,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            )
+                        }
+                    }
                 }
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
-                // Bottom tactile quantity stepper pill
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = if (isDark) Color.Black.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.88f),
+                    color = if (isDark) Color.Black.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.9f),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Row(
@@ -311,18 +334,14 @@ fun ShoppingItemCard(
                             Icon(
                                 imageVector = Icons.Rounded.Remove,
                                 contentDescription = null,
-                                tint = if (!item.isChecked && item.quantity > 1) {
-                                    category.accentColor
-                                } else {
-                                    MaterialTheme.colorScheme.outline
-                                },
+                                tint = if (!item.isChecked && item.quantity > 1) palette.accent else MaterialTheme.colorScheme.outline,
                                 modifier = Modifier.size(16.dp),
                             )
                         }
 
                         Text(
-                            text = "${item.quantity} ${item.unit}",
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            text = "×${item.quantity}",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                         )
@@ -343,11 +362,7 @@ fun ShoppingItemCard(
                             Icon(
                                 imageVector = Icons.Rounded.Add,
                                 contentDescription = null,
-                                tint = if (!item.isChecked && item.quantity < 99) {
-                                    category.accentColor
-                                } else {
-                                    MaterialTheme.colorScheme.outline
-                                },
+                                tint = if (!item.isChecked && item.quantity < 99) palette.accent else MaterialTheme.colorScheme.outline,
                                 modifier = Modifier.size(16.dp),
                             )
                         }

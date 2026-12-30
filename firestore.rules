@@ -1,0 +1,160 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidOptionalPrice(data, key) {
+      return !(key in data) || (
+        data[key] is number && data[key] >= 0 && data[key] <= 99999
+      );
+    }
+
+    function isValidShoppingList(data, userId) {
+      return data.userId == userId &&
+        data.userId is string &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.themeKey is string && data.themeKey.size() >= 1 && data.themeKey.size() <= 40 &&
+        data.iconKey is string && data.iconKey.size() >= 1 && data.iconKey.size() <= 40 &&
+        data.shoppingTypeKey in ['food', 'coshh'] &&
+        (!('linkedMenuId' in data) || isValidId(data.linkedMenuId)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidShoppingItem(data, userId) {
+      return data.userId == userId &&
+        data.userId is string &&
+        isValidId(data.listId) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 160 &&
+        data.quantity is int && data.quantity >= 1 && data.quantity <= 99 &&
+        data.checked is bool &&
+        isValidOptionalPrice(data, 'priceTesco') &&
+        isValidOptionalPrice(data, 'priceAsda') &&
+        isValidOptionalPrice(data, 'priceLidl') &&
+        isValidOptionalPrice(data, 'priceMorrisons') &&
+        isValidOptionalPrice(data, 'priceAldi') &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMenu(data, userId) {
+      return data.userId == userId &&
+        data.userId is string &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.dishesNote is string && data.dishesNote.size() <= 500 &&
+        data.themeKey is string && data.themeKey.size() >= 1 && data.themeKey.size() <= 40 &&
+        (!('linkedListId' in data) || isValidId(data.linkedListId)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMenuIngredient(data, userId) {
+      return data.userId == userId &&
+        data.userId is string &&
+        isValidId(data.menuId) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 160 &&
+        data.quantity is int && data.quantity >= 1 && data.quantity <= 99 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    match /users/{userId} {
+
+      match /shoppingLists/{listId} {
+        allow get: if isOwner(userId) && isValidId(listId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidId(listId) &&
+          incoming().keys().hasAll(['userId', 'name', 'themeKey', 'iconKey', 'shoppingTypeKey', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'name', 'themeKey', 'iconKey', 'shoppingTypeKey', 'linkedMenuId', 'createdAt', 'updatedAt']) &&
+          isValidShoppingList(incoming(), userId);
+        allow update: if isOwner(userId) &&
+          isValidId(listId) &&
+          isValidShoppingList(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'themeKey', 'iconKey', 'shoppingTypeKey', 'linkedMenuId', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(listId);
+      }
+
+      match /shoppingItems/{itemId} {
+        allow get: if isOwner(userId) && isValidId(itemId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidId(itemId) &&
+          incoming().keys().hasAll(['userId', 'listId', 'name', 'quantity', 'checked', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'listId', 'name', 'quantity', 'checked', 'priceTesco', 'priceAsda', 'priceLidl', 'priceMorrisons', 'priceAldi', 'createdAt', 'updatedAt']) &&
+          isValidShoppingItem(incoming(), userId);
+        allow update: if isOwner(userId) &&
+          isValidId(itemId) &&
+          isValidShoppingItem(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['listId', 'name', 'quantity', 'checked', 'priceTesco', 'priceAsda', 'priceLidl', 'priceMorrisons', 'priceAldi', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(itemId);
+      }
+
+      match /menus/{menuId} {
+        allow get: if isOwner(userId) && isValidId(menuId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidId(menuId) &&
+          incoming().keys().hasAll(['userId', 'name', 'dishesNote', 'themeKey', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'name', 'dishesNote', 'themeKey', 'linkedListId', 'createdAt', 'updatedAt']) &&
+          isValidMenu(incoming(), userId);
+        allow update: if isOwner(userId) &&
+          isValidId(menuId) &&
+          isValidMenu(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'dishesNote', 'themeKey', 'linkedListId', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(menuId);
+      }
+
+      match /menuIngredients/{ingredientId} {
+        allow get: if isOwner(userId) && isValidId(ingredientId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidId(ingredientId) &&
+          incoming().keys().hasAll(['userId', 'menuId', 'name', 'quantity', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'menuId', 'name', 'quantity', 'createdAt', 'updatedAt']) &&
+          isValidMenuIngredient(incoming(), userId);
+        allow update: if isOwner(userId) &&
+          isValidId(ingredientId) &&
+          isValidMenuIngredient(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['menuId', 'name', 'quantity', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(ingredientId);
+      }
+    }
+  }
+}
