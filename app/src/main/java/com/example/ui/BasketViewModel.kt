@@ -28,6 +28,7 @@ enum class BasketDestination {
     SHOP,
     MENUS,
     LISTS,
+    CHAT,
 }
 
 sealed interface SnackbarMessage {

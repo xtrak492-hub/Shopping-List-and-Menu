@@ -1,6 +1,6 @@
 {
   "name": "Shopping list and Menu",
-  "description": "UK shopping list and daily menu manager for Food and COSHH orders, with Offline and Online modes, automatic list creation from menus, and Tesco/ASDA/Lidl/Morrisons/ALDI price comparison links.",
+  "description": "UK shopping list and daily menu manager for Food and COSHH orders, with Offline and Online modes, A4 printing, automatic list creation from menus, Tesco/ASDA/Lidl/Morrisons/ALDI price links, and an Online-only AI kitchen assistant.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

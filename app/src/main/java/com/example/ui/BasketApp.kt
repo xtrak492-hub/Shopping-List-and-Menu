@@ -11,10 +11,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.FolderCopy
 import androidx.compose.material.icons.outlined.RestaurantMenu
 import androidx.compose.material.icons.outlined.ShoppingBasket
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.FolderCopy
 import androidx.compose.material.icons.rounded.RestaurantMenu
 import androidx.compose.material.icons.rounded.ShoppingBasket
@@ -58,6 +60,7 @@ import com.example.ui.components.AddOrEditItemSheet
 import com.example.ui.components.ListEditorSheet
 import com.example.ui.components.MenuEditorSheet
 import com.example.ui.components.PriceCompareSheet
+import com.example.ui.screens.ChatScreen
 import com.example.ui.screens.ListsScreen
 import com.example.ui.screens.MenusScreen
 import com.example.ui.screens.ModeChooserScreen
@@ -95,9 +98,31 @@ private val NavEntries = listOf(
     ),
 )
 
+private val ChatNavEntry = NavEntry(
+    destination = BasketDestination.CHAT,
+    labelRes = R.string.nav_chat,
+    selectedIcon = Icons.Rounded.AutoAwesome,
+    unselectedIcon = Icons.Outlined.AutoAwesome,
+    testTag = "nav_chat",
+)
+
 @Composable
-fun BasketApp(viewModel: BasketViewModel) {
+fun BasketApp(
+    viewModel: BasketViewModel,
+    chatViewModel: ChatViewModel,
+) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val chatUiState by chatViewModel.uiState.collectAsStateWithLifecycle()
+
+    LaunchedEffect(uiState.isOnlineMode, uiState.destination) {
+        if (!uiState.isOnlineMode && uiState.destination == BasketDestination.CHAT) {
+            viewModel.selectDestination(BasketDestination.SHOP)
+        }
+    }
+
+    val visibleNavEntries = remember(uiState.isOnlineMode) {
+        if (uiState.isOnlineMode) NavEntries + ChatNavEntry else NavEntries
+    }
 
     if (!uiState.hasChosenMode) {
         ModeChooserScreen(
@@ -183,7 +208,7 @@ fun BasketApp(viewModel: BasketViewModel) {
                         containerColor = MaterialTheme.colorScheme.surface,
                         tonalElevation = 2.dp,
                     ) {
-                        NavEntries.forEach { entry ->
+                        visibleNavEntries.forEach { entry ->
                             val selected = uiState.destination == entry.destination
                             NavigationBarItem(
                                 selected = selected,
@@ -207,38 +232,42 @@ fun BasketApp(viewModel: BasketViewModel) {
                 }
             },
             floatingActionButton = {
-                ExtendedFloatingActionButton(
-                    onClick = {
-                        when (uiState.destination) {
-                            BasketDestination.LISTS -> {
-                                editingList = null
-                                showListSheet = true
+                if (uiState.destination != BasketDestination.CHAT) {
+                    ExtendedFloatingActionButton(
+                        onClick = {
+                            when (uiState.destination) {
+                                BasketDestination.LISTS -> {
+                                    editingList = null
+                                    showListSheet = true
+                                }
+                                BasketDestination.MENUS -> {
+                                    editingMenu = null
+                                    showMenuSheet = true
+                                }
+                                BasketDestination.SHOP -> {
+                                    editingItem = null
+                                    showItemSheet = true
+                                }
+                                BasketDestination.CHAT -> Unit
                             }
-                            BasketDestination.MENUS -> {
-                                editingMenu = null
-                                showMenuSheet = true
-                            }
-                            BasketDestination.SHOP -> {
-                                editingItem = null
-                                showItemSheet = true
-                            }
-                        }
-                    },
-                    shape = RoundedCornerShape(18.dp),
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
-                    text = {
-                        Text(
-                            text = when (uiState.destination) {
-                                BasketDestination.LISTS -> stringResource(R.string.action_new_list)
-                                BasketDestination.MENUS -> stringResource(R.string.action_new_menu)
-                                BasketDestination.SHOP -> stringResource(R.string.action_add_item)
-                            },
-                        )
-                    },
-                    modifier = Modifier.testTag("primary_fab"),
-                )
+                        },
+                        shape = RoundedCornerShape(18.dp),
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
+                        text = {
+                            Text(
+                                text = when (uiState.destination) {
+                                    BasketDestination.LISTS -> stringResource(R.string.action_new_list)
+                                    BasketDestination.MENUS -> stringResource(R.string.action_new_menu)
+                                    BasketDestination.SHOP -> stringResource(R.string.action_add_item)
+                                    BasketDestination.CHAT -> ""
+                                },
+                            )
+                        },
+                        modifier = Modifier.testTag("primary_fab"),
+                    )
+                }
             },
         ) { innerPadding ->
             Row(
@@ -251,7 +280,7 @@ fun BasketApp(viewModel: BasketViewModel) {
                         containerColor = MaterialTheme.colorScheme.surface,
                         modifier = Modifier.fillMaxHeight(),
                     ) {
-                        NavEntries.forEach { entry ->
+                        visibleNavEntries.forEach { entry ->
                             val selected = uiState.destination == entry.destination
                             NavigationRailItem(
                                 selected = selected,
@@ -353,6 +382,20 @@ fun BasketApp(viewModel: BasketViewModel) {
                             },
                             onDuplicateList = viewModel::duplicateList,
                             onRequestDeleteList = { pendingDeleteList = it },
+                        )
+
+                        BasketDestination.CHAT -> ChatScreen(
+                            uiState = chatUiState,
+                            activeListName = uiState.activeList?.list?.name,
+                            activeListSummary = remember(uiState.activeList?.list?.name, uiState.activeItems) {
+                                val listName = uiState.activeList?.list?.name ?: return@remember null
+                                val itemNames = uiState.activeItems.filter { !it.isChecked }
+                                    .joinToString(", ") { "${it.name} x${it.quantity}" }
+                                if (itemNames.isBlank()) listName else "$listName — $itemNames"
+                            },
+                            onSendMessage = chatViewModel::sendMessage,
+                            onClearChat = chatViewModel::clearChat,
+                            onDismissError = chatViewModel::dismissError,
                         )
                     }
                 }
