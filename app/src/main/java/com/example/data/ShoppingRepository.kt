@@ -53,6 +53,9 @@ class ShoppingRepository(private val dao: ShoppingDao) {
 
     fun observeItems(listId: Long): Flow<List<ShoppingItemEntity>> = dao.observeItemsForList(listId)
 
+    suspend fun getItemsForListOnce(listId: Long): List<ShoppingItemEntity> =
+        dao.getItemsForListOnce(listId)
+
     suspend fun createMenuWithLinkedList(
         name: String,
         dishesNote: String,

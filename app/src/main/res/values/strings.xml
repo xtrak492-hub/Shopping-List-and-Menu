@@ -18,6 +18,7 @@
     <string name="action_clear_checked">Clear ticked items</string>
     <string name="action_uncheck_all">Untick all items</string>
     <string name="action_rename_list">Edit list</string>
+    <string name="action_print_list">Print list</string>
     <string name="action_duplicate_list">Duplicate list</string>
     <string name="action_delete_list">Delete list</string>
     <string name="action_undo">Undo</string>

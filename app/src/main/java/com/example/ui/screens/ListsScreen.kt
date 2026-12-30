@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Print
 import androidx.compose.material.icons.rounded.RestaurantMenu
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
@@ -74,6 +75,7 @@ fun ListsScreen(
     onSelectList: (Long) -> Unit,
     onCreateList: () -> Unit,
     onEditList: (ShoppingListEntity) -> Unit,
+    onPrintList: (ShoppingListEntity) -> Unit,
     onDuplicateList: (ShoppingListEntity) -> Unit,
     onRequestDeleteList: (ShoppingListEntity) -> Unit,
     modifier: Modifier = Modifier,
@@ -230,6 +232,7 @@ fun ListsScreen(
                         isDark = isDark,
                         onOpen = { onSelectList(summary.list.id) },
                         onEdit = { onEditList(summary.list) },
+                        onPrint = { onPrintList(summary.list) },
                         onDuplicate = { onDuplicateList(summary.list) },
                         onDelete = { onRequestDeleteList(summary.list) },
                     )
@@ -287,6 +290,7 @@ private fun ShoppingListCard(
     isDark: Boolean,
     onOpen: () -> Unit,
     onEdit: () -> Unit,
+    onPrint: () -> Unit,
     onDuplicate: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -408,6 +412,14 @@ private fun ShoppingListCard(
                         expanded = menuExpanded,
                         onDismissRequest = { menuExpanded = false },
                     ) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.action_print_list)) },
+                            leadingIcon = { Icon(Icons.Rounded.Print, null) },
+                            onClick = {
+                                menuExpanded = false
+                                onPrint()
+                            },
+                        )
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.action_rename_list)) },
                             leadingIcon = { Icon(Icons.Rounded.Edit, null) },

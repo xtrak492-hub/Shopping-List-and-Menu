@@ -440,6 +440,12 @@ class BasketViewModel(
         }
     }
 
+    fun loadItemsForPrint(listId: Long, onReady: (List<ShoppingItemEntity>) -> Unit) {
+        viewModelScope.launch {
+            onReady(repository.getItemsForListOnce(listId))
+        }
+    }
+
     private suspend fun ensureActiveListId(): Long {
         val current = uiState.value.activeListId
         if (current != null) return current

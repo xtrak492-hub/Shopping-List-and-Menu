@@ -43,11 +43,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
+import com.example.ui.print.printShoppingList
 import com.example.data.MenuEntity
 import com.example.data.MenuWithIngredients
 import com.example.data.ShoppingItemEntity
@@ -105,6 +107,7 @@ fun BasketApp(viewModel: BasketViewModel) {
         return
     }
 
+    val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
 
     var showItemSheet by remember { mutableStateOf(false) }
@@ -294,6 +297,16 @@ fun BasketApp(viewModel: BasketViewModel) {
                                     showListSheet = true
                                 }
                             },
+                            onPrintList = {
+                                uiState.activeList?.list?.let { active ->
+                                    printShoppingList(
+                                        context = context,
+                                        list = active,
+                                        items = uiState.activeItems,
+                                        includePrices = uiState.isOnlineMode,
+                                    )
+                                }
+                            },
                             onSwitchMode = viewModel::reopenModeChooser,
                             onRequestClearChecked = { showClearCheckedConfirm = true },
                             onUncheckAll = viewModel::uncheckAllItems,
@@ -327,6 +340,16 @@ fun BasketApp(viewModel: BasketViewModel) {
                             onEditList = { list ->
                                 editingList = list
                                 showListSheet = true
+                            },
+                            onPrintList = { list ->
+                                viewModel.loadItemsForPrint(list.id) { items ->
+                                    printShoppingList(
+                                        context = context,
+                                        list = list,
+                                        items = items,
+                                        includePrices = uiState.isOnlineMode,
+                                    )
+                                }
                             },
                             onDuplicateList = viewModel::duplicateList,
                             onRequestDeleteList = { pendingDeleteList = it },

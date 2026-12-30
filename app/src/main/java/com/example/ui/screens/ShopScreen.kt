@@ -40,6 +40,7 @@ import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Print
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
@@ -97,6 +98,7 @@ fun ShopScreen(
     onOpenAddItem: () -> Unit,
     onOpenLists: () -> Unit,
     onEditCurrentList: () -> Unit,
+    onPrintList: () -> Unit,
     onSwitchMode: () -> Unit,
     onRequestClearChecked: () -> Unit,
     onUncheckAll: () -> Unit,
@@ -196,6 +198,7 @@ fun ShopScreen(
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier.weight(1f),
                                 ) {
                                     Surface(
                                         shape = RoundedCornerShape(50),
@@ -252,6 +255,18 @@ fun ShopScreen(
                                 }
 
                                 Row(verticalAlignment = Alignment.CenterVertically) {
+                                    if (activeSummary != null) {
+                                        IconButton(
+                                            onClick = onPrintList,
+                                            modifier = Modifier.testTag("print_list_button"),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Print,
+                                                contentDescription = stringResource(R.string.action_print_list),
+                                                tint = MaterialTheme.colorScheme.onSurface,
+                                            )
+                                        }
+                                    }
                                     IconButton(
                                         onClick = onToggleSearch,
                                         modifier = Modifier.testTag("toggle_search_button"),
@@ -291,6 +306,14 @@ fun ShopScreen(
                                                 },
                                             )
                                             if (activeSummary != null) {
+                                                DropdownMenuItem(
+                                                    text = { Text(stringResource(R.string.action_print_list)) },
+                                                    leadingIcon = { Icon(Icons.Rounded.Print, null) },
+                                                    onClick = {
+                                                        menuExpanded = false
+                                                        onPrintList()
+                                                    },
+                                                )
                                                 DropdownMenuItem(
                                                     text = { Text(stringResource(R.string.action_rename_list)) },
                                                     leadingIcon = { Icon(Icons.Rounded.Edit, null) },
