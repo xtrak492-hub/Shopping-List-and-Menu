@@ -27,7 +27,7 @@ abstract class BasketDatabase : RoomDatabase() {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext,
                     BasketDatabase::class.java,
-                    "basketgrid_offline.db",
+                    "shopping_list_and_menu.db",
                 )
                     .fallbackToDestructiveMigration(dropAllTables = true)
                     .build()

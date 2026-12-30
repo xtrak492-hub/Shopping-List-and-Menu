@@ -87,7 +87,7 @@ val BasketShapes = Shapes(
 val LocalIsDarkTheme = staticCompositionLocalOf { false }
 
 @Composable
-fun BasketGridTheme(
+fun ShoppingListAndMenuTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {

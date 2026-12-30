@@ -11,7 +11,7 @@ import com.example.data.BasketDatabase
 import com.example.data.ShoppingRepository
 import com.example.ui.BasketApp
 import com.example.ui.BasketViewModel
-import com.example.ui.theme.BasketGridTheme
+import com.example.ui.theme.ShoppingListAndMenuTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -23,7 +23,7 @@ class MainActivity : ComponentActivity() {
         val preferences = AppPreferences(applicationContext)
 
         setContent {
-            BasketGridTheme {
+            ShoppingListAndMenuTheme {
                 val basketViewModel: BasketViewModel = viewModel(
                     factory = viewModelFactory {
                         addInitializer(BasketViewModel::class) {
