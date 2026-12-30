@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.Content
@@ -128,12 +129,26 @@ class ChatViewModel : ViewModel() {
         return withTimeout(FALLBACK_TIMEOUT_MS) { block(fallbackModel) }
     }
 
+    private fun isFirebaseInitialized(): Boolean = try {
+        FirebaseApp.getInstance()
+        true
+    } catch (_: IllegalStateException) {
+        false
+    }
+
     fun sendMessage(
         rawText: String,
         activeListContext: String? = null,
     ) {
         val userText = rawText.trim()
         if (userText.isEmpty() || _uiState.value.isGenerating) return
+
+        if (!isFirebaseInitialized()) {
+            _uiState.value = _uiState.value.copy(
+                errorMessage = "AI Chat isn't configured in this build yet. Please check your Firebase AI Logic setup and rebuild, or use Offline mode for lists, menus, and printing.",
+            )
+            return
+        }
 
         val promptForModel = if (!activeListContext.isNullOrBlank()) {
             "$userText\n\n[Current shopping list context: $activeListContext]"
