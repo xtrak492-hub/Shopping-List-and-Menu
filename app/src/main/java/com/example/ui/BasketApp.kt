@@ -398,6 +398,7 @@ fun BasketApp(
                             },
                             onClearChat = chatViewModel::clearChat,
                             onDismissError = chatViewModel::dismissError,
+                            onViewShop = { viewModel.selectDestination(BasketDestination.SHOP) },
                         )
                     }
                 }

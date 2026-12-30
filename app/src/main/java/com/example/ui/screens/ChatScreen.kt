@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -71,6 +72,7 @@ fun ChatScreen(
     onSendMessage: (String) -> Unit,
     onClearChat: () -> Unit,
     onDismissError: () -> Unit,
+    onViewShop: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var inputText by remember { mutableStateOf("") }
@@ -247,7 +249,10 @@ fun ChatScreen(
                     .fillMaxWidth(),
             ) {
                 items(uiState.messages, key = { it.id }) { message ->
-                    ChatBubble(message = message)
+                    ChatBubble(
+                        message = message,
+                        onViewShop = onViewShop,
+                    )
                 }
             }
         }
@@ -314,7 +319,10 @@ fun ChatScreen(
 }
 
 @Composable
-private fun ChatBubble(message: ChatMessage) {
+private fun ChatBubble(
+    message: ChatMessage,
+    onViewShop: () -> Unit,
+) {
     val arrangement = if (message.isUser) Arrangement.End else Arrangement.Start
     val bubbleColor = if (message.isUser) {
         MaterialTheme.colorScheme.primary
@@ -377,10 +385,18 @@ private fun ChatBubble(message: ChatMessage) {
 
         if (!message.isUser && message.actions.isNotEmpty()) {
             message.actions.forEach { actionSummary ->
+                val isWarning = actionSummary.startsWith("⚠")
                 Surface(
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+                    color = if (isWarning) {
+                        MaterialTheme.colorScheme.errorContainer
+                    } else {
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.78f)
+                    },
                     shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.widthIn(max = 310.dp),
+                    modifier = Modifier
+                        .widthIn(max = 310.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable(enabled = !isWarning) { onViewShop() },
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -388,15 +404,19 @@ private fun ChatBubble(message: ChatMessage) {
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.CheckCircle,
+                            imageVector = if (isWarning) Icons.Rounded.WarningAmber else Icons.Rounded.CheckCircle,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = if (isWarning) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(16.dp),
                         )
                         Text(
-                            text = actionSummary,
+                            text = actionSummary.removePrefix("⚠").trim(),
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            color = if (isWarning) {
+                                MaterialTheme.colorScheme.onErrorContainer
+                            } else {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            },
                         )
                     }
                 }

@@ -31,9 +31,9 @@ import org.json.JSONObject
 import java.util.UUID
 
 private const val TAG = "ChatViewModel"
-private const val PRIMARY_TIMEOUT_MS = 15_000L
-private const val FALLBACK_TIMEOUT_MS = 25_000L
-private const val MAX_HISTORY_MESSAGES = 20
+private const val PRIMARY_TIMEOUT_MS = 18_000L
+private const val FALLBACK_TIMEOUT_MS = 28_000L
+private const val MAX_HISTORY_MESSAGES = 16
 
 private val TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:429|503|504)\\b")
 private val NON_TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:400|401|403)\\b")
@@ -47,6 +47,17 @@ private val TRANSIENT_SERVER_ERROR_PHRASES = listOf(
     "rate limit",
     "too many requests",
     "deadline exceeded",
+)
+private val OLD_REFUSAL_PHRASES = listOf(
+    "can't access",
+    "cannot access",
+    "can't modify",
+    "cannot modify",
+    "unable to modify",
+    "don't have access",
+    "do not have access",
+    "not able to interact",
+    "cannot interact",
 )
 
 data class ChatMessage(
@@ -71,31 +82,37 @@ class ChatViewModel(
 
     private val systemPrompt = content {
         text(
-            "You are the fast, practical UK kitchen, meal-planning, and shopping assistant inside " +
-                "\"Shopping list and Menu\". Use British English (trolley, aubergine, courgette, " +
-                "coriander, cling film, washing-up liquid), metric units (g, kg, ml, l), and GBP (£). " +
-                "Every user message includes a live snapshot of their shopping lists and menus. " +
-                "You CAN directly update the app by returning actions in the JSON `actions` array:\n" +
-                "- create_list: {type:\"create_list\", listName, shoppingType:\"FOOD\"|\"COSHH\"}\n" +
-                "- add_items: {type:\"add_items\", listName (optional, defaults to active list), shoppingType:\"FOOD\"|\"COSHH\", items:[{name, quantity}]}\n" +
-                "- toggle_item: {type:\"toggle_item\", listName (optional), itemName, checked:true|false}\n" +
-                "- remove_item: {type:\"remove_item\", listName (optional), itemName}\n" +
-                "- clear_checked: {type:\"clear_checked\", listName (optional)}\n" +
-                "- create_menu: {type:\"create_menu\", menuName, dishesNote (optional), items:[{name, quantity}]} " +
-                "(automatically creates a Food shopping list with the exact same name and copies all ingredients)\n" +
-                "- sync_menu_to_list: {type:\"sync_menu_to_list\", menuName, listName (optional)}\n" +
-                "- delete_menu: {type:\"delete_menu\", menuName}\n" +
-                "- delete_list: {type:\"delete_list\", listName}\n" +
-                "Rules: Only return actions the user actually asked for (otherwise return actions: []). " +
-                "Keep `reply` concise and friendly. Never invent live supermarket prices — remind users " +
-                "to tap the store links (Tesco, ASDA, Lidl, Morrisons, ALDI) for today's exact £ price.",
+            "You are the UK kitchen, meal-planning, and shopping assistant built INTO the Android app " +
+                "\"Shopping list and Menu\". You HAVE FULL ACCESS to read and edit the user's real database " +
+                "via the JSON `actions` array returned with every response. NEVER say you cannot access, " +
+                "add to, remove from, or edit lists or menus.\n\n" +
+                "Use British English (trolley, aubergine, courgette, coriander, cling film, washing-up liquid), " +
+                "metric units (g, kg, ml, l), and GBP (£).\n\n" +
+                "Action format (use ONE flat object per item):\n" +
+                "- add_item: {\"type\":\"add_item\",\"name\":\"Milk\",\"quantity\":1,\"targetList\":\"\",\"shoppingType\":\"FOOD\"}\n" +
+                "- remove_item: {\"type\":\"remove_item\",\"name\":\"Milk\",\"targetList\":\"\"}\n" +
+                "- tick_item: {\"type\":\"tick_item\",\"name\":\"Milk\",\"targetList\":\"\"}\n" +
+                "- untick_item: {\"type\":\"untick_item\",\"name\":\"Milk\",\"targetList\":\"\"}\n" +
+                "- clear_checked: {\"type\":\"clear_checked\",\"targetList\":\"\"}\n" +
+                "- create_list: {\"type\":\"create_list\",\"name\":\"Kitchen Cleaning\",\"shoppingType\":\"COSHH\"}\n" +
+                "- delete_list: {\"type\":\"delete_list\",\"name\":\"Old List\"}\n" +
+                "- create_menu: {\"type\":\"create_menu\",\"name\":\"Friday Dinner\",\"dishesNote\":\"Spaghetti bolognese\",\"ingredients\":[{\"name\":\"Spaghetti\",\"quantity\":1},{\"name\":\"Beef mince\",\"quantity\":1}]}\n" +
+                "- sync_menu_to_list: {\"type\":\"sync_menu_to_list\",\"name\":\"Friday Dinner\",\"targetList\":\"\"}\n" +
+                "- delete_menu: {\"type\":\"delete_menu\",\"name\":\"Friday Dinner\"}\n\n" +
+                "Examples:\n" +
+                "User: \"add milk and 2 eggs\" -> actions: [{\"type\":\"add_item\",\"name\":\"Milk\",\"quantity\":1},{\"type\":\"add_item\",\"name\":\"Eggs\",\"quantity\":2}], reply: \"Added Milk and 2 Eggs to your list.\"\n" +
+                "User: \"remove milk\" -> actions: [{\"type\":\"remove_item\",\"name\":\"Milk\"}], reply: \"Removed Milk from your list.\"\n" +
+                "User: \"tick bread\" -> actions: [{\"type\":\"tick_item\",\"name\":\"Bread\"}], reply: \"Ticked Bread off your list.\"\n" +
+                "User: \"what's on my list?\" -> actions: [], reply summarizing the live items shown.\n\n" +
+                "CRITICAL: Never claim you added/removed/ticked/created anything unless you include the exact action object(s) in `actions`. " +
+                "Leave `targetList` empty string to use the active list. Never invent live supermarket prices.",
         )
     }
 
-    private val actionItemSchema = Schema.obj(
+    private val ingredientSchema = Schema.obj(
         properties = mapOf(
-            "name" to Schema.string(description = "Short item or ingredient name"),
-            "quantity" to Schema.integer(description = "Whole number quantity, at least 1"),
+            "name" to Schema.string(description = "Ingredient name"),
+            "quantity" to Schema.integer(description = "Whole number quantity, default 1"),
         ),
     )
 
@@ -103,49 +120,41 @@ class ChatViewModel(
         properties = mapOf(
             "type" to Schema.enumeration(
                 values = listOf(
-                    "create_list",
-                    "add_items",
-                    "toggle_item",
+                    "add_item",
                     "remove_item",
+                    "tick_item",
+                    "untick_item",
                     "clear_checked",
+                    "create_list",
+                    "delete_list",
                     "create_menu",
                     "sync_menu_to_list",
                     "delete_menu",
-                    "delete_list",
                 ),
-                description = "Action to run on the user's shopping lists or menus",
+                description = "Action to perform directly on the app's database",
             ),
-            "listName" to Schema.string(description = "Target shopping list name"),
-            "menuName" to Schema.string(description = "Target menu name"),
-            "dishesNote" to Schema.string(description = "Short description of dishes in a menu"),
+            "name" to Schema.string(description = "Item name, list name, or menu name"),
+            "targetList" to Schema.string(description = "Target shopping list name, or empty string for active list"),
+            "quantity" to Schema.integer(description = "Item quantity, at least 1"),
             "shoppingType" to Schema.enumeration(
                 values = listOf("FOOD", "COSHH"),
-                description = "Whether the list is FOOD or COSHH",
+                description = "List type: FOOD or COSHH",
             ),
-            "itemName" to Schema.string(description = "Item name for toggle_item or remove_item"),
-            "checked" to Schema.boolean(description = "True to tick off, false to untick"),
-            "items" to Schema.array(
-                items = actionItemSchema,
-                description = "Items or ingredients to add",
+            "dishesNote" to Schema.string(description = "Short dish description for create_menu"),
+            "ingredients" to Schema.array(
+                items = ingredientSchema,
+                description = "Ingredients list for create_menu",
             ),
         ),
-        optionalProperties = listOf(
-            "listName",
-            "menuName",
-            "dishesNote",
-            "shoppingType",
-            "itemName",
-            "checked",
-            "items",
-        ),
+        optionalProperties = listOf("targetList", "quantity", "shoppingType", "dishesNote", "ingredients"),
     )
 
     private val responseSchema = Schema.obj(
         properties = mapOf(
-            "reply" to Schema.string(description = "Concise, helpful British English reply"),
+            "reply" to Schema.string(description = "Short friendly British English response"),
             "actions" to Schema.array(
                 items = actionSchema,
-                description = "Actions to execute immediately against the user's lists and menus",
+                description = "Database actions to execute now. Empty array only if no changes were requested.",
             ),
         ),
     )
@@ -164,9 +173,9 @@ class ChatViewModel(
             systemInstruction = systemPrompt,
         )
 
-    // Use ultra-fast Flash-Lite as primary for snappy chat; fall back to Hydrogen on transient errors.
+    // LOW thinking on Flash-Lite stays very fast while dramatically improving action-calling accuracy over MINIMAL.
     private val primaryModel by lazy {
-        createModel(modelName = "gemini-3.5-flash-lite", level = ThinkingLevel.MINIMAL)
+        createModel(modelName = "gemini-3.5-flash-lite", level = ThinkingLevel.LOW)
     }
 
     private val fallbackModel by lazy {
@@ -241,14 +250,17 @@ class ChatViewModel(
 
     private suspend fun buildModelHistory(): List<Content> {
         val recent = repository.getRecentChatMessagesOnce(MAX_HISTORY_MESSAGES)
-        // Ensure history starts with a user turn.
-        val trimmed = recent.dropWhile { !it.isUser }
-        return trimmed.map { msg ->
+        // Skip old refusal messages so earlier turns don't teach the model it can't edit lists.
+        val cleaned = recent.filter { msg ->
+            msg.isUser || OLD_REFUSAL_PHRASES.none { phrase -> msg.text.contains(phrase, ignoreCase = true) }
+        }
+        val startsWithUser = cleaned.dropWhile { !it.isUser }
+        return startsWithUser.map { msg ->
             if (msg.isUser) {
                 content("user") { text(msg.text) }
             } else {
                 val actionNote = if (msg.actionsSummary.isNotBlank()) {
-                    "\n[Done: ${msg.actionsSummary.replace("\n", "; ")}]"
+                    "\n[Executed: ${msg.actionsSummary.replace("\n", "; ")}]"
                 } else {
                     ""
                 }
@@ -300,6 +312,7 @@ class ChatViewModel(
                     }
                     buffer.toString()
                 }
+                Log.d(TAG, "Raw AI JSON: $rawJson")
 
                 if (rawJson.isBlank()) {
                     finishWithError("The assistant returned an empty response. Please try again.")
@@ -307,21 +320,25 @@ class ChatViewModel(
                 }
 
                 val parsed = JSONObject(rawJson)
-                val replyText = parsed.optString("reply").trim()
+                val modelReply = parsed.optString("reply").trim()
                 val actionResult = actionExecutor.executeActions(
                     actionsArray = parsed.optJSONArray("actions"),
                     activeListId = activeListId,
                 )
                 actionResult.suggestedActiveListId?.let(onActiveListSuggested)
 
-                val finalReply = if (replyText.isNotEmpty()) {
-                    replyText
-                } else if (actionResult.summaries.isNotEmpty()) {
-                    "All done."
-                } else {
-                    finishWithError("The assistant returned an empty response. Please try again.")
-                    return@launch
+                val finalReply = when {
+                    actionResult.failedSummaries.isNotEmpty() && actionResult.createdOrModifiedCount == 0 ->
+                        actionResult.failedSummaries.joinToString("\n")
+                    modelReply.isNotEmpty() -> modelReply
+                    actionResult.summaries.isNotEmpty() -> "All done."
+                    else -> {
+                        finishWithError("The assistant returned an empty response. Please try again.")
+                        return@launch
+                    }
                 }
+
+                val allBadges = actionResult.summaries + actionResult.failedSummaries.map { "⚠ $it" }
 
                 _uiState.value = _uiState.value.copy(
                     messages = _uiState.value.messages.filterNot { it.isPending },
@@ -330,7 +347,7 @@ class ChatViewModel(
                 repository.saveChatMessage(
                     text = finalReply,
                     isUser = false,
-                    actionsSummary = actionResult.summaries.joinToString("\n"),
+                    actionsSummary = allBadges.joinToString("\n"),
                 )
             } catch (e: TimeoutCancellationException) {
                 Log.e(TAG, "Chat timed out after fallback attempt", e)
