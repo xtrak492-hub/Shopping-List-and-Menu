@@ -64,13 +64,23 @@ jobs:
             echo "::warning::app/google-services.json is missing and GOOGLE_SERVICES_JSON secret is not set. AI Chat will be disabled in this APK build, while shopping lists, menus, supermarket links, and printing will work normally."
           fi
 
+      - name: Check Firebase App Check config
+        run: |
+          if [ -f app/src/main/res/values/firebase_applet_config.xml ] && grep -q 'recaptcha_site_key' app/src/main/res/values/firebase_applet_config.xml; then
+            echo "Found recaptcha_site_key in firebase_applet_config.xml."
+          else
+            echo "::warning::recaptcha_site_key is missing from app/src/main/res/values/firebase_applet_config.xml. AI Chat will fail App Check on sideloaded APKs unless a debug token is registered in Firebase Console."
+          fi
+
       - name: Build Debug APK
         run: |
+          VERSION_CODE="${{ github.run_number }}"
+          VERSION_NAME="1.0.${{ github.run_number }}"
           if [ -f gradlew ] && [ -f gradle/wrapper/gradle-wrapper.jar ]; then
             chmod +x gradlew
-            ./gradlew :app:assembleDebug --no-daemon -Pandroid.builder.sdkDownload=true
+            ./gradlew :app:assembleDebug --no-daemon -Pandroid.builder.sdkDownload=true -PappVersionCode="$VERSION_CODE" -PappVersionName="$VERSION_NAME"
           else
-            gradle :app:assembleDebug --no-daemon -Pandroid.builder.sdkDownload=true
+            gradle :app:assembleDebug --no-daemon -Pandroid.builder.sdkDownload=true -PappVersionCode="$VERSION_CODE" -PappVersionName="$VERSION_NAME"
           fi
 
       - name: Prepare APK file

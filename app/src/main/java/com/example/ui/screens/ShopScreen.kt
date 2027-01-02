@@ -44,6 +44,7 @@ import androidx.compose.material.icons.rounded.Print
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -104,6 +105,7 @@ fun ShopScreen(
     onEditCurrentList: () -> Unit,
     onPrintList: () -> Unit,
     onSwitchMode: () -> Unit,
+    onCheckForUpdates: () -> Unit,
     onRequestClearChecked: () -> Unit,
     onUncheckAll: () -> Unit,
     onSelectViewMode: (ShoppingViewMode) -> Unit,
@@ -297,6 +299,16 @@ fun ShopScreen(
                                             expanded = menuExpanded,
                                             onDismissRequest = { menuExpanded = false },
                                         ) {
+                                            if (uiState.isOnlineMode) {
+                                                DropdownMenuItem(
+                                                    text = { Text(stringResource(R.string.action_check_updates)) },
+                                                    leadingIcon = { Icon(Icons.Rounded.SystemUpdate, null) },
+                                                    onClick = {
+                                                        menuExpanded = false
+                                                        onCheckForUpdates()
+                                                    },
+                                                )
+                                            }
                                             DropdownMenuItem(
                                                 text = { Text(stringResource(R.string.action_switch_mode)) },
                                                 leadingIcon = {

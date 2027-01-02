@@ -356,7 +356,15 @@ class ChatViewModel(
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Firebase AI chat failed", e)
-                finishWithError(e.localizedMessage ?: "Unable to reach the AI assistant right now.")
+                val rawMessage = e.localizedMessage ?: "Unable to reach the AI assistant right now."
+                val displayMessage = if (rawMessage.contains("app check", ignoreCase = true)) {
+                    val diag = com.example.ai.currentAppCheckDiagnostic
+                    val tokenPart = diag.debugTokenHint?.let { "\nDebug token: $it" }.orEmpty()
+                    "$rawMessage\n(${diag.providerName}: ${diag.detail}$tokenPart)"
+                } else {
+                    rawMessage
+                }
+                finishWithError(displayMessage)
             }
         }
     }

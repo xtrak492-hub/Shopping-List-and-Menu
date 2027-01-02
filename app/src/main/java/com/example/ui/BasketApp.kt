@@ -42,6 +42,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -60,11 +61,15 @@ import com.example.ui.components.AddOrEditItemSheet
 import com.example.ui.components.ListEditorSheet
 import com.example.ui.components.MenuEditorSheet
 import com.example.ui.components.PriceCompareSheet
+import com.example.ui.components.UpdateDialog
 import com.example.ui.screens.ChatScreen
 import com.example.ui.screens.ListsScreen
 import com.example.ui.screens.MenusScreen
 import com.example.ui.screens.ModeChooserScreen
 import com.example.ui.screens.ShopScreen
+import com.example.update.AppUpdater
+import com.example.update.UpdateState
+import kotlinx.coroutines.launch
 
 private data class NavEntry(
     val destination: BasketDestination,
@@ -148,6 +153,48 @@ fun BasketApp(
     var pendingDeleteList by remember { mutableStateOf<ShoppingListEntity?>(null) }
     var pendingDeleteMenu by remember { mutableStateOf<MenuEntity?>(null) }
     var showClearCheckedConfirm by remember { mutableStateOf(false) }
+
+    val coroutineScope = rememberCoroutineScope()
+    var updateState by remember { mutableStateOf<UpdateState>(UpdateState.Idle) }
+    var hasAutoCheckedUpdate by remember { mutableStateOf(false) }
+    val upToDateLabel = stringResource(R.string.update_up_to_date)
+
+    fun runUpdateCheck(manual: Boolean) {
+        if (updateState is UpdateState.Checking || updateState is UpdateState.Downloading) return
+        updateState = UpdateState.Checking
+        coroutineScope.launch {
+            AppUpdater.checkForUpdate()
+                .onSuccess { release ->
+                    if (release != null) {
+                        updateState = UpdateState.Available(release)
+                    } else {
+                        updateState = UpdateState.Idle
+                        if (manual) {
+                            snackbarHostState.showSnackbar(
+                                message = "$upToDateLabel (v${AppUpdater.currentVersionName})",
+                                duration = SnackbarDuration.Short,
+                            )
+                        }
+                    }
+                }
+                .onFailure { err ->
+                    updateState = UpdateState.Idle
+                    if (manual) {
+                        snackbarHostState.showSnackbar(
+                            message = err.localizedMessage ?: "Could not check for updates right now.",
+                            duration = SnackbarDuration.Short,
+                        )
+                    }
+                }
+        }
+    }
+
+    LaunchedEffect(uiState.hasChosenMode, uiState.isOnlineMode) {
+        if (uiState.hasChosenMode && uiState.isOnlineMode && !hasAutoCheckedUpdate) {
+            hasAutoCheckedUpdate = true
+            runUpdateCheck(manual = false)
+        }
+    }
 
     val undoLabel = stringResource(R.string.action_undo)
 
@@ -337,6 +384,7 @@ fun BasketApp(
                                 }
                             },
                             onSwitchMode = viewModel::reopenModeChooser,
+                            onCheckForUpdates = { runUpdateCheck(manual = true) },
                             onRequestClearChecked = { showClearCheckedConfirm = true },
                             onUncheckAll = viewModel::uncheckAllItems,
                             onSelectViewMode = viewModel::setShoppingViewMode,
@@ -533,6 +581,61 @@ fun BasketApp(
                     },
                 ) {
                     Text(stringResource(R.string.action_clear_checked))
+                }
+            },
+        )
+    }
+
+    if (updateState != UpdateState.Idle && updateState != UpdateState.Checking) {
+        UpdateDialog(
+            state = updateState,
+            onDismiss = { updateState = UpdateState.Idle },
+            onStartDownload = {
+                val available = updateState as? UpdateState.Available ?: return@UpdateDialog
+                val release = available.release
+                updateState = UpdateState.Downloading(release, 0L, release.apkSizeBytes)
+                coroutineScope.launch {
+                    AppUpdater.downloadApk(
+                        context = context,
+                        release = release,
+                        onProgress = { dl, total ->
+                            updateState = UpdateState.Downloading(release, dl, total)
+                        },
+                    ).onSuccess { apkFile ->
+                        if (AppUpdater.canInstallPackages(context)) {
+                            val launched = AppUpdater.launchApkInstaller(context, apkFile)
+                            updateState = if (launched) {
+                                UpdateState.Idle
+                            } else {
+                                UpdateState.ReadyToInstall(release, apkFile)
+                            }
+                        } else {
+                            updateState = UpdateState.NeedsInstallPermission(release, apkFile)
+                        }
+                    }.onFailure { err ->
+                        updateState = UpdateState.Idle
+                        snackbarHostState.showSnackbar(
+                            message = err.localizedMessage ?: "Update download failed.",
+                            duration = SnackbarDuration.Short,
+                        )
+                    }
+                }
+            },
+            onOpenPermissionSettings = {
+                AppUpdater.openInstallPermissionSettings(context)
+            },
+            onInstallNow = {
+                val apkFile = when (val s = updateState) {
+                    is UpdateState.NeedsInstallPermission -> s.apkFile
+                    is UpdateState.ReadyToInstall -> s.apkFile
+                    else -> null
+                } ?: return@UpdateDialog
+                if (AppUpdater.canInstallPackages(context)) {
+                    if (AppUpdater.launchApkInstaller(context, apkFile)) {
+                        updateState = UpdateState.Idle
+                    }
+                } else {
+                    AppUpdater.openInstallPermissionSettings(context)
                 }
             },
         )

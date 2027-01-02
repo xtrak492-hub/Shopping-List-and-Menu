@@ -45,6 +45,14 @@
     <string name="label_listening">Listening…</string>
     <string name="voice_permission_denied">Microphone permission is needed for voice control.</string>
     <string name="voice_not_available">Voice recognition is not available on this device.</string>
+    <string name="action_check_updates">Check for updates</string>
+    <string name="action_download_install">Download &amp; Install</string>
+    <string name="action_allow_install">Allow &amp; Install</string>
+    <string name="action_later">Later</string>
+    <string name="update_available_title">Update available</string>
+    <string name="update_downloading">Downloading update…</string>
+    <string name="update_permission_hint">Allow "Shopping list and Menu" to install updates, then tap Install again.</string>
+    <string name="update_up_to_date">You\'re on the latest version</string>
     <string name="label_all">All</string>
     <string name="label_food">Food</string>
     <string name="label_coshh">COSHH</string>
