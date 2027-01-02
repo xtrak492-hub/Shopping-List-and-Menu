@@ -53,34 +53,27 @@ jobs:
         with:
           gradle-version: '9.3.1'
 
-      - name: Restore google-services.json from secret (optional)
+      - name: Check AI_PROXY_URL variable
         env:
-          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          AI_PROXY_URL: ${{ vars.AI_PROXY_URL }}
         run: |
-          if [ ! -f app/google-services.json ] && [ -n "$GOOGLE_SERVICES_JSON" ]; then
-            printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
-            echo "Restored app/google-services.json from GOOGLE_SERVICES_JSON secret."
-          elif [ ! -f app/google-services.json ]; then
-            echo "::warning::app/google-services.json is missing and GOOGLE_SERVICES_JSON secret is not set. AI Chat will be disabled in this APK build, while shopping lists, menus, supermarket links, and printing will work normally."
-          fi
-
-      - name: Check Firebase App Check config
-        run: |
-          if [ -f app/src/main/res/values/firebase_applet_config.xml ] && grep -q 'recaptcha_site_key' app/src/main/res/values/firebase_applet_config.xml; then
-            echo "Found recaptcha_site_key in firebase_applet_config.xml."
+          if [ -n "$AI_PROXY_URL" ]; then
+            echo "Using AI proxy URL variable."
           else
-            echo "::warning::recaptcha_site_key is missing from app/src/main/res/values/firebase_applet_config.xml. AI Chat will fail App Check on sideloaded APKs unless a debug token is registered in Firebase Console."
+            echo "::warning::AI_PROXY_URL repository variable is not set yet. Deploy cloudflare-worker/worker.js and add AI_PROXY_URL under Settings -> Secrets and variables -> Actions -> Variables."
           fi
 
       - name: Build Debug APK
+        env:
+          AI_PROXY_URL: ${{ vars.AI_PROXY_URL }}
         run: |
           VERSION_CODE="${{ github.run_number }}"
           VERSION_NAME="1.0.${{ github.run_number }}"
           if [ -f gradlew ] && [ -f gradle/wrapper/gradle-wrapper.jar ]; then
             chmod +x gradlew
-            ./gradlew :app:assembleDebug --no-daemon -Pandroid.builder.sdkDownload=true -PappVersionCode="$VERSION_CODE" -PappVersionName="$VERSION_NAME"
+            ./gradlew :app:assembleDebug --no-daemon -Pandroid.builder.sdkDownload=true -PappVersionCode="$VERSION_CODE" -PappVersionName="$VERSION_NAME" -PaiProxyUrl="$AI_PROXY_URL"
           else
-            gradle :app:assembleDebug --no-daemon -Pandroid.builder.sdkDownload=true -PappVersionCode="$VERSION_CODE" -PappVersionName="$VERSION_NAME"
+            gradle :app:assembleDebug --no-daemon -Pandroid.builder.sdkDownload=true -PappVersionCode="$VERSION_CODE" -PappVersionName="$VERSION_NAME" -PaiProxyUrl="$AI_PROXY_URL"
           fi
 
       - name: Prepare APK file

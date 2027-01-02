@@ -262,6 +262,18 @@ fun ShopScreen(
                                 }
 
                                 Row(verticalAlignment = Alignment.CenterVertically) {
+                                    if (uiState.isOnlineMode) {
+                                        IconButton(
+                                            onClick = onCheckForUpdates,
+                                            modifier = Modifier.testTag("shop_check_updates_button"),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.SystemUpdate,
+                                                contentDescription = stringResource(R.string.action_check_updates),
+                                                tint = MaterialTheme.colorScheme.primary,
+                                            )
+                                        }
+                                    }
                                     if (activeSummary != null) {
                                         IconButton(
                                             onClick = onPrintList,
@@ -301,7 +313,9 @@ fun ShopScreen(
                                         ) {
                                             if (uiState.isOnlineMode) {
                                                 DropdownMenuItem(
-                                                    text = { Text(stringResource(R.string.action_check_updates)) },
+                                                    text = {
+                                                        Text("${stringResource(R.string.action_check_updates)} (v${com.example.update.AppUpdater.currentVersionName})")
+                                                    },
                                                     leadingIcon = { Icon(Icons.Rounded.SystemUpdate, null) },
                                                     onClick = {
                                                         menuExpanded = false

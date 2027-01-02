@@ -68,12 +68,12 @@
     <string name="label_mode_title">Choose how to use the app</string>
     <string name="label_mode_subtitle">You can switch between Offline and Online mode anytime from the menu.</string>
     <string name="label_offline_desc">Disables all online, AI chat, and live supermarket features. Everything stays strictly on this device.</string>
-    <string name="label_online_desc">Enables the AI kitchen &amp; shopping chat-bot (no API key needed) plus live Tesco, ASDA, Lidl, Morrisons &amp; ALDI price search links.</string>
+    <string name="label_online_desc">Enables the AI kitchen &amp; shopping chat-bot (via your proxy, no API key in the app), auto-updates, plus live Tesco, ASDA, Lidl, Morrisons &amp; ALDI price search links.</string>
     <string name="label_chat_title">AI Kitchen Assistant</string>
     <string name="label_chat_subtitle">Ask about recipes, menus, or COSHH lists</string>
     <string name="label_chat_placeholder">Ask for meal ideas, swaps, or ingredients…</string>
     <string name="empty_chat_title">Your AI shopping helper</string>
-    <string name="empty_chat_subtitle">Ask for UK dinner ideas, ingredient lists, budget swaps, or COSHH checklists — no API key needed.</string>
+    <string name="empty_chat_subtitle">Ask for UK dinner ideas, ingredient lists, budget swaps, or COSHH checklists — no API key or Firebase needed on your device.</string>
     <string name="label_item_name">Item name</string>
     <string name="label_quantity">Quantity</string>
     <string name="label_list_name">List name</string>

@@ -6,7 +6,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.example.ai.configureAppCheck
 import com.example.data.AppPreferences
 import com.example.data.BasketDatabase
 import com.example.data.ShoppingRepository
@@ -18,8 +17,6 @@ import com.example.ui.theme.ShoppingListAndMenuTheme
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Must run before setContent, ViewModels, or any Firebase operation.
-        configureAppCheck(this, intent)
         enableEdgeToEdge()
 
         val database = BasketDatabase.getInstance(applicationContext)
